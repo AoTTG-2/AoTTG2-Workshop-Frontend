@@ -244,6 +244,18 @@
   }
 }
 
+.workshop-rail {
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin-top: -0.5rem;
+  padding: 0.5rem 0 0.25rem;
+  scrollbar-width: none;
+}
+
+.workshop-rail::-webkit-scrollbar {
+  display: none;
+}
+
 .workshop-type-label {
   position: absolute;
   left: 0;

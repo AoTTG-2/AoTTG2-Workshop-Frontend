@@ -43,7 +43,7 @@ export function BrowseAssetGrid({ assets, renderAsset }: BrowseAssetsProps) {
 
 export function BrowseAssetRail({ assets, renderAsset }: BrowseAssetsProps) {
   return (
-    <div className="flex snap-x gap-4 overflow-x-auto pb-2">
+    <div className="workshop-rail flex snap-x snap-mandatory gap-4">
       {assets.map((asset, index) => (
         <div key={asset.id} className="w-[min(20rem,82vw)] shrink-0 snap-start">
           {renderAsset(asset, index)}
