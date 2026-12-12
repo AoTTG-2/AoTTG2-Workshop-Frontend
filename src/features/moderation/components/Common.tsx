@@ -35,7 +35,7 @@ export function EmptyPanel({ title, text }: { title: string; text: string }) {
 }
 
 export function listItemClass(active: boolean) {
-  return `grid !h-auto !min-h-24 content-start gap-2 overflow-hidden border p-3 text-left transition-colors hover:border-primary hover:bg-card ${active ? "border-primary bg-card" : "border-border bg-card/40"}`;
+  return `grid !h-auto !min-h-0 content-start gap-2 overflow-hidden border p-3 text-left transition-colors hover:border-primary/60 ${active ? "border-primary bg-primary/5" : "border-foreground/10 bg-background/40"}`;
 }
 
 export function ConfirmDialog({

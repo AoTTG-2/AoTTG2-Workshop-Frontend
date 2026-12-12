@@ -15,7 +15,7 @@ import { auditPageSize, pageSize, type AuditViewMode, type ReportStatus, type Re
 import { AuditLogView } from "./components/AuditLogView";
 import { AssetList, ModerationAssetDetail } from "./components/AssetModeration";
 import { CommentDetail, CommentList } from "./components/CommentModeration";
-import { EmptyPanel, LoadingPanel, NotificationDot } from "./components/Common";
+import { EmptyPanel, LoadingPanel } from "./components/Common";
 import { ReportDetail } from "./components/ReportDetail";
 import { ReportList } from "./components/ReportList";
 import { UserDetail, UserList, UserQueueSearch } from "./components/UserModeration";
@@ -77,7 +77,7 @@ export function ModerationShell() {
   const users = useMemo(() => usersQuery.data?.users ?? [], [usersQuery.data?.users]);
   const comments = useMemo(() => commentsQuery.data?.comments ?? [], [commentsQuery.data?.comments]);
   const auditEvents = useMemo(() => auditsQuery.data?.events ?? [], [auditsQuery.data?.events]);
-  const hasOpenReports = (openReportsQuery.data?.total ?? 0) > 0;
+  const openReportCount = openReportsQuery.data?.total ?? 0;
   const selectedReport = useMemo(() => reports.find((item) => item.id === selectedId) ?? reports[0] ?? null, [reports, selectedId]);
   const selectedAsset = useMemo(() => assets.find((item) => item.id === selectedId) ?? assets[0] ?? null, [assets, selectedId]);
   const selectedUser = useMemo(() => users.find((item) => item.authAccountId === selectedId) ?? users[0] ?? null, [users, selectedId]);
@@ -130,32 +130,21 @@ export function ModerationShell() {
             <div className="font-primary text-lg font-semibold uppercase">Moderation</div>
           </SidebarHeader>
           {canReadReports ? (
-            <>
-              <SidebarSection>
-                {statusFilters.map((item) => (
-                  <SidebarItem key={item.id} active={view === "reports" && status === item.id} icon={<Archive className="h-4 w-4" />} onClick={() => showReports(item.id, type)}>
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span>{item.label}</span>
-                      {item.id === "open" && hasOpenReports ? <NotificationDot /> : null}
-                    </span>
-                  </SidebarItem>
-                ))}
-              </SidebarSection>
-              <SidebarSection>
-                {typeFilters.map((item) => (
-                  <SidebarItem key={item.id} active={view === "reports" && type === item.id} icon={item.icon} onClick={() => showReports(status, item.id)}>
-                    {item.label}
-                  </SidebarItem>
-                ))}
-              </SidebarSection>
-            </>
+            <SidebarSection>
+              <SidebarItem active={view === "reports"} icon={<Archive className="h-4 w-4" />} onClick={() => showReports()}>
+                <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                  <span>Reports</span>
+                  {openReportCount > 0 ? <span className="min-w-6 bg-destructive px-1.5 text-center text-xs font-semibold leading-5 text-destructive-foreground">{openReportCount}</span> : null}
+                </span>
+              </SidebarItem>
+            </SidebarSection>
           ) : null}
           <SidebarSection>
             {canReadUsers ? <SidebarItem active={view === "users"} icon={<UserRound className="h-4 w-4" />} onClick={() => showInventory("users")}>Users</SidebarItem> : null}
             {canReadAssets ? <SidebarItem active={view === "assets-hidden"} icon={<EyeOff className="h-4 w-4" />} onClick={() => showInventory("assets-hidden")}>Hidden Assets</SidebarItem> : null}
             {canReadAssets ? <SidebarItem active={view === "assets-deleted"} icon={<Trash2 className="h-4 w-4" />} onClick={() => showInventory("assets-deleted")}>Deleted Assets</SidebarItem> : null}
             {canReadComments ? <SidebarItem active={view === "comments-hidden"} icon={<MessageCircle className="h-4 w-4" />} onClick={() => showInventory("comments-hidden")}>Hidden Comments</SidebarItem> : null}
-            {canReadAudits ? <SidebarItem active={view === "audits"} icon={<FileText className="h-4 w-4" />} onClick={() => showInventory("audits")}>Audit Logs</SidebarItem> : null}
+            {canReadAudits ? <SidebarItem active={view === "audits"} icon={<FileText className="h-4 w-4" />} onClick={() => showInventory("audits")}>Audit Log</SidebarItem> : null}
           </SidebarSection>
         </Sidebar>
 
@@ -186,6 +175,24 @@ export function ModerationShell() {
           ) : view === "reports" ? (
             <>
               <div className="grid content-start gap-3">
+                <div className="grid gap-3 bg-card/60 p-3">
+                  <div className="workshop-scroll-row gap-1" role="tablist" aria-label="Report status">
+                    {statusFilters.map((item) => (
+                      <button key={item.id} type="button" role="tab" aria-selected={status === item.id} className="workshop-control-free workshop-brush-tab px-3 py-1.5 text-sm" onClick={() => showReports(item.id, type)}>
+                        {item.label}
+                        {item.id === "open" && openReportCount > 0 ? <span className="workshop-brush-tab-count">{openReportCount}</span> : null}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="workshop-scroll-row gap-1.5" role="group" aria-label="Report type">
+                    {typeFilters.map((item) => (
+                      <button key={item.id} type="button" aria-pressed={type === item.id} className="workshop-control-free workshop-chip" onClick={() => showReports(status, item.id)}>
+                        {item.icon}
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <ReportList reports={reports} selectedId={selectedReport?.id ?? null} loading={reportsQuery.isLoading} error={reportsQuery.isError} onSelect={setSelectedId} />
                 <Pagination total={reportsQuery.data?.total ?? 0} page={page} pageSize={pageSize} onPage={goPage} />
               </div>
