@@ -65,7 +65,7 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
   const isOwnAsset = Boolean(accountId && accountId === asset.ownerAuthAccountId);
   const canEditAsset = isAuthenticated && (isOwnAsset || canModerateAssets(permissionSource));
   const canDeleteAsset = canEditAsset;
-  const subscribed = Boolean(asset.viewerSubscription?.subscribed);
+  const subscribed = Boolean(asset.viewerEngagement?.subscribed);
   const canPublishUpdate = canEditAsset && isFileVersionedType(asset.type);
   const publishBlocked = workshopStatus.publishBlockReason(asset.type);
   const usedByQuery = useQuery({
@@ -127,7 +127,7 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
     const targets = references.length > 0 ? references : [null];
     const results = await Promise.all(targets.map((reference) => createAssetDownloadUrl(asset.publicId || asset.id, reference, token, { version })));
     const engagement = [...results].reverse().find((result) => result.engagement)?.engagement;
-    if (engagement) setDisplayAsset((current) => ({ ...current, engagement: engagement.engagement ?? current.engagement, viewerEngagement: engagement.viewerEngagement ?? current.viewerEngagement }));
+    if (engagement) setDisplayAsset((current) => ({ ...current, engagement: engagement.engagement ?? current.engagement, viewerEngagement: mergeViewer(current.viewerEngagement, engagement.viewerEngagement) }));
     else void onRefresh();
     return results.flatMap((result) => result.files);
   }
@@ -193,7 +193,7 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
     setSubscribeBusy(true);
     try {
       const result = await setAssetSubscription(token, asset.publicId || asset.id, !subscribed);
-      setDisplayAsset((current) => ({ ...current, viewerSubscription: { ...current.viewerSubscription, subscribed: result.subscribed } }));
+      setDisplayAsset((current) => ({ ...current, viewerEngagement: { liked: Boolean(current.viewerEngagement?.liked), favorited: Boolean(current.viewerEngagement?.favorited), subscribed: result.subscribed } }));
       toast.success(result.subscribed ? "Following updates" : "Stopped following", { description: result.subscribed ? "You'll be notified about new versions." : "You won't get update notifications for this asset." });
     } catch (error) {
       toast.error("Could not change following", { description: error instanceof Error ? error.message : "Try again." });
@@ -218,7 +218,7 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
     setDisplayAsset((current) => optimisticEngagement(current, "likeCount", "liked", nextLiked));
     try {
       const result = await setAssetLike(asset.publicId || asset.id, nextLiked, token);
-      setDisplayAsset((current) => ({ ...current, engagement: result.engagement, viewerEngagement: result.viewerEngagement ?? current.viewerEngagement }));
+      setDisplayAsset((current) => ({ ...current, engagement: result.engagement, viewerEngagement: mergeViewer(current.viewerEngagement, result.viewerEngagement) }));
       toast.success(nextLiked ? "Sent Thanks to " + asset.title : "Removed Thanks from " + asset.title, { description: nextLiked ? "Thanks sent." : "Thanks removed." });
     } catch (error) {
       setDisplayAsset(previousAsset);
@@ -238,7 +238,7 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
     setDisplayAsset((current) => optimisticEngagement(current, "favoriteCount", "favorited", nextFavorited));
     try {
       const result = await setAssetFavorite(asset.publicId || asset.id, nextFavorited, token);
-      setDisplayAsset((current) => ({ ...current, engagement: result.engagement, viewerEngagement: result.viewerEngagement ?? current.viewerEngagement }));
+      setDisplayAsset((current) => ({ ...current, engagement: result.engagement, viewerEngagement: mergeViewer(current.viewerEngagement, result.viewerEngagement) }));
       toast.success(nextFavorited ? "Favourited " + asset.title : "Removed favourite from " + asset.title, { description: nextFavorited ? "Saved to favourites." : "Removed from favourites." });
     } catch (error) {
       setDisplayAsset(previousAsset);
@@ -390,6 +390,12 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
       <ReportDialog open={reportOpen} title="Report Asset" description="Send this asset to the moderation queue." busy={reportBusy} onOpenChange={setReportOpen} onSubmit={submitAssetReport} />
     </main>
   );
+}
+
+/** Engagement responses may leave out `subscribed`; keep the value we already have. */
+function mergeViewer(current: WorkshopAsset["viewerEngagement"], next: WorkshopAsset["viewerEngagement"]) {
+  if (!next) return current;
+  return { ...next, subscribed: next.subscribed ?? current?.subscribed };
 }
 
 export interface ImportAction {

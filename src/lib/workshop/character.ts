@@ -6,7 +6,7 @@ import type { Color255, CostumeBodyType, HumanCustomSet, SkinPartRequirements, V
  * Settings/InGame/HumanCustomSet.cs (fields and defaults), Resources/Data/Info/CostumeInfo.json (counts, body types).
  */
 
-export type CharacterCatalog = Pick<VariantCatalog, "hairMale" | "hairFemale" | "costumeMale" | "costumeFemale" | "hat" | "head" | "back" | "costumeBodyTypes" | "humanPartCounts">;
+export type CharacterCatalog = Pick<VariantCatalog, "hairMale" | "hairFemale" | "costumeMale" | "costumeFemale" | "hat" | "head" | "back" | "costumeBodyTypes" | "partCounts">;
 
 export const SEX_OPTIONS = [
   { value: 0, label: "Male" },
@@ -63,7 +63,7 @@ export function defaultCharacterSet(): HumanCustomSet {
 }
 
 export function partCount(catalog: Partial<CharacterCatalog> | null | undefined, part: string) {
-  const count = catalog?.humanPartCounts?.[part];
+  const count = catalog?.partCounts?.[part.toLowerCase()];
   return typeof count === "number" && count > 0 ? count : FALLBACK_PART_COUNTS[part] ?? 0;
 }
 

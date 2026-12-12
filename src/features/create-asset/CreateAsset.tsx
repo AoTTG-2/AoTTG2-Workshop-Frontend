@@ -14,7 +14,7 @@ import { defaultCharacterSet } from "@/lib/workshop/character";
 import { buildExperiencePayload, EXPERIENCE_ROLE_TYPES, experienceRowProblem, rowsToCreate, rowsToDependencies } from "@/lib/workshop/experience";
 import { serviceDisabledMessage } from "@/lib/workshop/status";
 import { useWorkshopStatus } from "@/lib/workshop/useWorkshopStatus";
-import { buildVersionRequest, editNeedsVersion } from "@/lib/workshop/versions";
+import { assetWithVersion, buildVersionRequest, editNeedsVersion } from "@/lib/workshop/versions";
 import { toast } from "@/lib/toast";
 import { targetSlotPatch, blankSetItem, isCompatibilitySlot, skinPartSlot } from "./catalog";
 import { editWizardSteps, fallbackCatalog, legacyGroupedSlots, wizardSteps } from "./constants";
@@ -101,7 +101,7 @@ export function CreateAsset({ mode = "create", initialAsset = null }: CreateAsse
         const payload = (asset as { payload?: unknown }).payload;
         const versionRequest = !metadataOnlyEdit && payload !== undefined && editPayloadChanged(payload) ? buildVersionRequest(payload, changelog, "") : null;
         const updated = await updateAssetMetadata(token, id, metadataPatchFromAsset(asset));
-        return versionRequest ? publishAssetVersion(token, id, versionRequest) : updated;
+        return versionRequest ? assetWithVersion(updated, await publishAssetVersion(token, id, versionRequest)) : updated;
       }
       if (kind === "experience") return publishExperience(token, asset as ReturnType<typeof prepareListing>);
       return createAsset(token, asset);

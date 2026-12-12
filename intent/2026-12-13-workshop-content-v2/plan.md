@@ -91,9 +91,15 @@ UI
 ## Deviations
 Contract (changed while building, from the Service session and the updated spec.md):
 - Experience `Variants` is an object `{ "Default": [rules] }` (the game's PresetDefinition format), not the array written in R10. `parseExperienceJson` accepts that.
-- R4a (added to the spec during the build): downloads go through `/downloads/{token}` and responses no longer carry `objectKey`. Upload references are now built from `uploadId` alone; `objectKey`/`key` are kept only when an older Service still sends them, and `download-url` sends `objectKey` only for a legacy payload with no `uploadId`. The client never builds a storage URL; it only uses the `url` values the Service returns. URLs are requested per click and never cached. Files are fetched from the URL and saved locally. On a 404 (expired link) the client asks for new URLs once and retries (`shouldRetryDownload`, `matchFreshFile`). If the browser cannot fetch the URL at all, it falls back to opening the link. Copy Links always requests fresh links.
-- The asset fields are `version` and `dependencies` (the Service's names), not `latestVersion` / `resolvedDependencies`. Both names are read (`assetVersion`, `experienceDependencies`); a dependency with `visible: false` shows as unavailable. Download entries with `url: null` (hidden dependency) are skipped.
-- Bulk hide/restore returns `{ affected, skipped }`; the toast shows both.
+- R4a (added to the spec during the build): downloads go through `/downloads/{token}` and responses no longer carry `objectKey`. `download-url` is called with `uploadId` (`objectKey` only for a legacy payload with no `uploadId`). The client never builds a storage URL; it only uses the `url` values the Service returns. URLs are requested per click and never cached. Files are fetched from the URL and saved locally. On a 404 (expired link) the client asks for new URLs once and retries (`shouldRetryDownload`, `matchFreshFile`). If the browser cannot fetch the URL at all, it falls back to opening the link. Copy Links always requests fresh links.
+- Field names settled by the Service (spec "Contract details settled by the Service build", items 1–11) replace the planned guesses:
+  - The asset has `version` and `viewerEngagement.subscribed`; there is no `latestVersion`, `latestVersionLabel` or `viewerSubscription`.
+  - Experiences carry `dependencies[]` with `visible`; a dependency with `visible: false` shows as unavailable, and its download entry (`url: null`) is skipped.
+  - `POST /versions` returns the version record (201), which the client folds into the asset (`assetWithVersion`). `GET /versions` returns `{ assetId, latestVersion, versions }`.
+  - The catalog uses `partCounts` with lower-case keys. Settings return `forceUploadsDisabled`/`forcePublishingDisabled`, which the settings panel shows as a warning.
+  - Payload references are `{ uploadId, key, filename, sizeBytes, contentType }`.
+  - Bulk hide/restore returns `{ affected, skipped }`, and the toast shows both.
+- R4a is in the spec but **not built in the Service yet**: download URLs are still presigned S3 GETs. The browser fetch then fails on CORS and falls back to opening the link, so downloads keep working without the expired-link retry until `/downloads/{token}` ships.
 - `PATCH /assets/{id}` rejects `payload` for map/mode/addon/experience/character_set, so editing those sends a metadata PATCH and, when the payload changed, `POST /versions` with a changelog (the description step asks for one). Experience and character set edits are metadata-only in the wizard; new files go through Publish Update on the asset page.
 
 Behaviour:

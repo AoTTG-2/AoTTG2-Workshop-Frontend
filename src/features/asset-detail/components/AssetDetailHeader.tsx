@@ -62,7 +62,7 @@ export function AssetDetailHeader({
         <div className="min-w-0">
           <h1 className="font-primary text-balance text-4xl font-semibold uppercase leading-none tracking-tight">
             {asset.title}
-            {assetVersion(asset) !== null ? <span className="ml-3 align-middle font-sans text-sm font-semibold normal-case text-muted-foreground">v{assetVersion(asset)}{asset.latestVersionLabel ? ` · ${asset.latestVersionLabel}` : ""}</span> : null}
+            {assetVersion(asset) !== null ? <span className="ml-3 align-middle font-sans text-sm font-semibold normal-case text-muted-foreground">v{assetVersion(asset)}</span> : null}
           </h1>
           {asset.shortDescription ? <p className="mt-3 line-clamp-1 max-w-2xl text-base text-foreground">{asset.shortDescription}</p> : null}
           <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-semibold uppercase text-muted-foreground">

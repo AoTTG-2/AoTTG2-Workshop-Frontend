@@ -7,6 +7,6 @@ export function optimisticEngagement(asset: WorkshopAsset, countKey: "likeCount"
   return {
     ...asset,
     engagement: { ...engagement, [countKey]: Math.max(0, engagement[countKey] + delta) },
-    viewerEngagement: { liked: Boolean(asset.viewerEngagement?.liked), favorited: Boolean(asset.viewerEngagement?.favorited), [viewerKey]: enabled },
+    viewerEngagement: { ...asset.viewerEngagement, liked: Boolean(asset.viewerEngagement?.liked), favorited: Boolean(asset.viewerEngagement?.favorited), [viewerKey]: enabled },
   };
 }

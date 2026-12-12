@@ -1,5 +1,5 @@
 // No runtime imports: tests load this file directly.
-import type { ExperienceDependency, PublishAssetVersionRequest, UploadedFileReference, WorkshopAsset } from "../api/workshop/types";
+import type { ExperienceDependency, PublishAssetVersionRequest, UploadedFileReference, WorkshopAsset, WorkshopAssetVersion } from "../api/workshop/types";
 
 export const MAX_CHANGELOG = 2000;
 export const MAX_VERSION_LABEL = 32;
@@ -88,4 +88,9 @@ function withoutScreenshots(payload: unknown) {
 /** Whether an edit needs a new version. Map screenshots mirror the gallery (listing media), so they never count (R12). */
 export function editNeedsVersion(before: unknown, after: unknown) {
   return payloadChanged(withoutScreenshots(before), withoutScreenshots(after));
+}
+
+/** `POST /versions` returns the version record, not the asset: fold it into the asset we already have. */
+export function assetWithVersion<T extends Pick<WorkshopAsset, "version" | "payload">>(asset: T, record: Pick<WorkshopAssetVersion, "version" | "payload">): T {
+  return { ...asset, version: record.version, payload: (record.payload ?? asset.payload) as T["payload"] };
 }

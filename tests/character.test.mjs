@@ -43,7 +43,7 @@ assert.deepEqual(errorsFor({ HairColor: [1, 2, 3] }), ['"HairColor" must be [r, 
 assert.deepEqual(errorsFor({ Boots: 1.5 }), ['"Boots" must be a whole number.']);
 assert.deepEqual(errorsFor({ SkinHookRTiling: 0 }), ['"SkinHookRTiling" must be a number above 0.']);
 assert.equal(faceOptions(null).length, 21);
-assert.equal(faceOptions({ humanPartCounts: { Face: 3 } }).length, 4);
+assert.equal(faceOptions({ partCounts: { face: 3 } }).length, 4);
 
 // Skin URLs.
 assert.equal(skinUrlProblem("https://i.imgur.com/a.png", hosts), null);

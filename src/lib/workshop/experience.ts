@@ -101,29 +101,25 @@ export function buildExperiencePayload(file: UploadedFileReference, dependencies
 }
 
 /** Dependencies to show on an experience page: the Service's resolved list, else the raw payload. Maps first. */
-export function experienceDependencies(asset: Pick<WorkshopAsset, "payload" | "dependencies" | "resolvedDependencies">): ResolvedExperienceDependency[] {
+export function experienceDependencies(asset: Pick<WorkshopAsset, "payload" | "dependencies">): ResolvedExperienceDependency[] {
   const payloadDependencies = (asset.payload as { dependencies?: unknown }).dependencies;
   const raw = Array.isArray(asset.dependencies)
     ? asset.dependencies
-    : Array.isArray(asset.resolvedDependencies)
-      ? asset.resolvedDependencies
-      : Array.isArray(payloadDependencies)
-        ? (payloadDependencies as ExperienceDependency[])
-        : [];
+    : Array.isArray(payloadDependencies)
+      ? (payloadDependencies as ExperienceDependency[])
+      : [];
   const order: Record<string, number> = { map: 0, mode: 1, addon: 2 };
   return raw.filter((item) => item && item.assetId).sort((left, right) => (order[left.role] ?? 3) - (order[right.role] ?? 3));
 }
 
-/** A dependency the Service reports as hidden or removed. */
+/** A dependency the Service reports as hidden or removed (`visible: false`). */
 export function dependencyUnavailable(dependency: ResolvedExperienceDependency) {
-  if (dependency.visible === false) return true;
-  return Boolean(dependency.status && dependency.status !== "visible");
+  return dependency.visible === false;
 }
 
-/** Current version of an asset: `version`, else the older `latestVersion`. */
-export function assetVersion(asset: Pick<WorkshopAsset, "version" | "latestVersion">) {
-  if (typeof asset.version === "number") return asset.version;
-  return typeof asset.latestVersion === "number" ? asset.latestVersion : null;
+/** Current version number of an asset or version record. */
+export function assetVersion(asset: { version?: number | null }) {
+  return typeof asset.version === "number" ? asset.version : null;
 }
 
 export function dependencyHref(dependency: ResolvedExperienceDependency) {

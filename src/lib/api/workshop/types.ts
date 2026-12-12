@@ -165,7 +165,6 @@ export interface ResolvedExperienceDependency extends ExperienceDependency {
   publicId?: string | null;
   type?: string | null;
   version?: number | null;
-  status?: string | null;
   visible?: boolean | null;
 }
 
@@ -237,19 +236,10 @@ export interface WorkshopAsset {
   engagement?: AssetEngagement;
   viewerEngagement?: ViewerEngagement | null;
   officialUseContactAllowed?: boolean;
-  /** Service field for the current version (R14). `latestVersion` is the older name. */
+  /** R12: current version number. */
   version?: number | null;
-  latestVersion?: number | null;
-  latestVersionLabel?: string | null;
-  viewerSubscription?: ViewerSubscription | null;
   /** Experiences only: the Service's resolved dependency list. */
   dependencies?: ResolvedExperienceDependency[] | null;
-  resolvedDependencies?: ResolvedExperienceDependency[] | null;
-}
-
-export interface ViewerSubscription {
-  subscribed: boolean;
-  lastSeenVersion?: number | null;
 }
 
 export interface WorkshopAssetVersion {
@@ -257,6 +247,8 @@ export interface WorkshopAssetVersion {
   label?: string | null;
   changelog: string;
   createdAt: string;
+  /** Returned by `POST /versions` (201). */
+  payload?: unknown;
 }
 
 export interface PublishAssetVersionRequest {
@@ -270,6 +262,7 @@ export interface WorkshopSubscription {
   latestVersion: number;
   lastSeenVersion?: number | null;
   hasUpdate: boolean;
+  subscribedAt?: string | null;
 }
 
 export interface SubscriptionListResponse {
@@ -291,6 +284,9 @@ export interface WorkshopStatus {
 export interface WorkshopRuntimeSettings extends WorkshopStatus {
   updatedByAccountId?: string | null;
   updatedAt?: string | null;
+  /** Environment overrides on the Service; the toggles cannot turn these back on. */
+  forceUploadsDisabled?: boolean;
+  forcePublishingDisabled?: boolean;
 }
 
 export interface AssetEngagement {
@@ -304,6 +300,8 @@ export interface AssetEngagement {
 export interface ViewerEngagement {
   liked: boolean;
   favorited: boolean;
+  /** R14: following updates. */
+  subscribed?: boolean;
 }
 
 export interface EngagementWriteResponse {
@@ -471,6 +469,7 @@ export interface VariantCatalog {
   textureFileExtensions?: string[];
   /** R16: costume index → body type, per sex. */
   costumeBodyTypes?: { male?: string[]; female?: string[] } | null;
-  /** R16: Eye, Face, Glass, Back, Head, Hat counts. */
-  humanPartCounts?: Record<string, number> | null;
+  bodyTypes?: string[] | null;
+  /** R16: part counts, keys `eye`, `face`, `glass`, `back`, `head`, `hat`. */
+  partCounts?: Record<string, number> | null;
 }

@@ -140,17 +140,24 @@ export async function listAssetVersions(id: string, accessToken?: string | null)
 }
 
 /** R12 */
-export async function publishAssetVersion(accessToken: string, id: string, request: PublishAssetVersionRequest): Promise<WorkshopAsset> {
-  return workshopJson<WorkshopAsset>(`/assets/${encodeURIComponent(id)}/versions`, jsonAuthInit("POST", accessToken, request));
+export async function publishAssetVersion(accessToken: string, id: string, request: PublishAssetVersionRequest): Promise<WorkshopAssetVersion> {
+  return workshopJson<WorkshopAssetVersion>(`/assets/${encodeURIComponent(id)}/versions`, jsonAuthInit("POST", accessToken, request));
 }
 
 /** R14 */
-export async function setAssetSubscription(accessToken: string, id: string, subscribed: boolean): Promise<{ subscribed: boolean }> {
-  const data = await workshopJson<{ subscribed?: boolean }>(`/assets/${encodeURIComponent(id)}/subscribe`, {
+export interface SubscriptionChange {
+  subscribed: boolean;
+  latestVersion?: number | null;
+  lastSeenVersion?: number | null;
+}
+
+/** R14: `{ assetId, subscribed, latestVersion, lastSeenVersion }`. Subscribing to your own asset gets 400. */
+export async function setAssetSubscription(accessToken: string, id: string, subscribed: boolean): Promise<SubscriptionChange> {
+  const data = await workshopJson<Partial<SubscriptionChange>>(`/assets/${encodeURIComponent(id)}/subscribe`, {
     method: subscribed ? "PUT" : "DELETE",
     headers: { authorization: `Bearer ${accessToken}` },
   });
-  return { subscribed: typeof data.subscribed === "boolean" ? data.subscribed : subscribed };
+  return { subscribed: typeof data.subscribed === "boolean" ? data.subscribed : subscribed, latestVersion: data.latestVersion ?? null, lastSeenVersion: data.lastSeenVersion ?? null };
 }
 
 /** R18: compatible character sets for a skin part, or compatible skin parts for a character set. */

@@ -45,7 +45,7 @@ assert.deepEqual(buildExperiencePayload(file, [{ assetId: "m1", role: "map", pin
 assert.throws(() => buildExperiencePayload(file, []), /at least one map/);
 
 // Display: resolved list preferred, maps first, raw payload fallback.
-const resolved = experienceDependencies({ payload: {}, resolvedDependencies: [{ assetId: "a", role: "addon" }, { assetId: "m", role: "map", creatorName: "gis", assetSlug: "forest", version: 4 }] });
+const resolved = experienceDependencies({ payload: {}, dependencies: [{ assetId: "a", role: "addon" }, { assetId: "m", role: "map", creatorName: "gis", assetSlug: "forest", version: 4 }] });
 assert.deepEqual(resolved.map((item) => item.assetId), ["m", "a"]);
 assert.equal(dependencyHref(resolved[0]), "/gis/forest");
 assert.equal(dependencyHref({ assetId: "a b", role: "addon" }), "/library/a%20b");
@@ -55,13 +55,11 @@ assert.equal(dependencyVersionLabel({ assetId: "x", role: "map" }), "latest");
 assert.deepEqual(experienceDependencies({ payload: { dependencies: [{ assetId: "c", role: "mode" }, { assetId: "m", role: "map" }] } }).map((item) => item.role), ["map", "mode"]);
 assert.deepEqual(experienceDependencies({ payload: {} }), []);
 // The Service's `dependencies` field wins over the older name and the payload.
-assert.deepEqual(experienceDependencies({ payload: { dependencies: [{ assetId: "p", role: "map" }] }, dependencies: [{ assetId: "s", role: "mode", visible: false }], resolvedDependencies: [{ assetId: "r", role: "map" }] }).map((item) => item.assetId), ["s"]);
+assert.deepEqual(experienceDependencies({ payload: { dependencies: [{ assetId: "p", role: "map" }] }, dependencies: [{ assetId: "s", role: "mode", visible: false }] }).map((item) => item.assetId), ["s"]);
 assert.equal(dependencyUnavailable({ assetId: "s", role: "mode", visible: false }), true);
-assert.equal(dependencyUnavailable({ assetId: "s", role: "mode", status: "hidden" }), true);
 assert.equal(dependencyUnavailable({ assetId: "s", role: "mode", visible: true }), false);
 assert.equal(dependencyUnavailable({ assetId: "s", role: "mode" }), false);
-assert.equal(assetVersion({ version: 3, latestVersion: 2 }), 3);
-assert.equal(assetVersion({ latestVersion: 2 }), 2);
+assert.equal(assetVersion({ version: 3 }), 3);
 assert.equal(assetVersion({}), null);
 
 // Download normalisation (R13).

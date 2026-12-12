@@ -205,7 +205,7 @@ function SubscriptionRow({ subscription }: { subscription: WorkshopSubscription 
           <span className="text-xs font-semibold uppercase text-muted-foreground">{assetTypeLabel(asset.type)}</span>
         </div>
         <div className="mt-1 truncate font-primary text-base font-semibold uppercase">{asset.title}</div>
-        <div className="text-sm text-muted-foreground">Latest {versionText(subscription.latestVersion, asset.latestVersionLabel)} · {seen}</div>
+        <div className="text-sm text-muted-foreground">Latest {versionText(subscription.latestVersion)} · {seen}</div>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant={subscription.hasUpdate ? "default" : "secondary"} onClick={() => router.push(assetPath(asset))}>{subscription.hasUpdate ? "Get Update" : "Open"}</Button>

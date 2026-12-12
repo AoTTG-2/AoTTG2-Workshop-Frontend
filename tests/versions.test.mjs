@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildVersionRequest, editNeedsVersion, isFileVersionedType, isMetadataOnlyEditType, metadataPatchFrom, payloadChanged, payloadWithNewFile } from "../src/lib/workshop/versions.ts";
+import { assetWithVersion, buildVersionRequest, editNeedsVersion, isFileVersionedType, isMetadataOnlyEditType, metadataPatchFrom, payloadChanged, payloadWithNewFile } from "../src/lib/workshop/versions.ts";
 
 const file = { uploadId: "u9", key: "k", objectKey: "k", filename: "new.txt", sizeBytes: 3, contentType: "text/plain; charset=utf-8" };
 
@@ -40,3 +40,6 @@ assert.equal(editNeedsVersion({ file: { uploadId: "a" }, screenshots: ["x"] }, {
 assert.equal(editNeedsVersion({ file: { uploadId: "a" } }, { file: { uploadId: "b" } }), true);
 assert.equal(editNeedsVersion({ slot: "SkinHair", url: "a" }, { url: "a", slot: "SkinHair" }), false);
 assert.equal(editNeedsVersion(undefined, { file: {} }), true);
+// POST /versions returns the record; the asset keeps its listing and takes the new version and payload.
+assert.deepEqual(assetWithVersion({ id: "a", title: "T", version: 1, payload: { file: { uploadId: "old" } } }, { version: 2, payload: { file: { uploadId: "new" } } }), { id: "a", title: "T", version: 2, payload: { file: { uploadId: "new" } } });
+assert.deepEqual(assetWithVersion({ id: "a", version: 1, payload: { x: 1 } }, { version: 2 }), { id: "a", version: 2, payload: { x: 1 } });

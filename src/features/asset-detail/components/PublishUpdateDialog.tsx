@@ -7,7 +7,7 @@ import { toast } from "@/lib/toast";
 import { serviceDisabledMessage } from "@/lib/workshop/status";
 import { useWorkshopStatus } from "@/lib/workshop/useWorkshopStatus";
 import { assetVersion } from "@/lib/workshop/experience";
-import { buildVersionRequest, MAX_CHANGELOG, MAX_VERSION_LABEL, payloadWithNewFile } from "@/lib/workshop/versions";
+import { assetWithVersion, buildVersionRequest, MAX_CHANGELOG, MAX_VERSION_LABEL, payloadWithNewFile } from "@/lib/workshop/versions";
 import { isUploadAssetType, uploadConfig } from "@/features/create-asset/uploadConfig";
 import { WorkshopFileUploadControl } from "@/features/create-asset/components/WorkshopFileUploadControl";
 
@@ -30,14 +30,14 @@ export function PublishUpdateDialog({ asset, open, onOpenChange, onPublished }: 
       if (!file) throw new Error("Upload the new file first.");
       return publishAssetVersion(token, asset.publicId || asset.id, buildVersionRequest(payloadWithNewFile(asset, file), changelog, label));
     },
-    onSuccess: (updated) => {
-      toast.success("Update published", { description: `${asset.title} ${assetVersion(updated) !== null ? `is now v${assetVersion(updated)}` : "has a new version"}. Followers will be notified.` });
+    onSuccess: (record) => {
+      toast.success("Update published", { description: `${asset.title} ${assetVersion(record) !== null ? `is now v${assetVersion(record)}` : "has a new version"}. Followers will be notified.` });
       void queryClient.invalidateQueries({ queryKey: ["workshop", "asset-versions"] });
       void queryClient.invalidateQueries({ queryKey: ["workshop", "asset"] });
       setFile(null);
       setChangelog("");
       setLabel("");
-      onPublished(updated);
+      onPublished(assetWithVersion(asset, record));
       onOpenChange(false);
     },
     onError: (error) => {

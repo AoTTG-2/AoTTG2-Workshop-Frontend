@@ -74,6 +74,12 @@ export function WorkshopSettingsPanel() {
           <ToggleRow id="publishing-enabled" label="Publishing" description="Creating assets, publishing versions and editing listings." checked={draft.publishingEnabled} onChange={(publishingEnabled) => setDraft({ ...draft, publishingEnabled })} />
         </div>
 
+        {query.data?.forceUploadsDisabled || query.data?.forcePublishingDisabled ? (
+          <p className="border border-destructive/50 bg-destructive/10 p-3 text-sm" role="status">
+            {[query.data.forceUploadsDisabled ? "Uploads" : null, query.data.forcePublishingDisabled ? "Publishing" : null].filter(Boolean).join(" and ")} {query.data.forceUploadsDisabled && query.data.forcePublishingDisabled ? "are" : "is"} forced off by the server configuration. These toggles cannot turn {query.data.forceUploadsDisabled && query.data.forcePublishingDisabled ? "them" : "it"} back on until that override is removed.
+          </p>
+        ) : null}
+
         <fieldset className="grid gap-2">
           <legend className="mb-2 font-primary text-sm uppercase">Turn off single types</legend>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

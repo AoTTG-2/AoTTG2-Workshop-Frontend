@@ -66,7 +66,7 @@ This spec is the contract between AoTTG2-Workshop-Service ("Service") and AoTTG2
 ### C. Sections, experiences, versions, subscriptions
 - **R10. New `experience` asset type.**
   - Payload: `{ file: UploadedFileReference, dependencies: [{ assetId, role: "map"|"mode"|"addon", pinnedVersion?: int }] }`.
-  - The file is experience JSON in the game's `PresetDefinition` shape: `Name` is a required string; `Category`, `SubCategory` and `Description` are optional strings; `UIRules` is a string array; `Variants` is an array of `{ Name, UIRules[] }`; `UISections` is optional.
+  - The file is experience JSON in the game's `PresetDefinition` shape: `Name` is a required string; `Category`, `SubCategory` and `Description` are optional strings; `UIRules` is a string array; `Variants` is an object mapping a variant name to a string array of rules (`{ "Default": ["rule", ...] }`, as `PresetDefinition.ReadVariants` reads it); `Extends` and `UISections` are optional.
   - Validation is structural (required keys and types). Rule strings are not parsed.
   - Every dependency must exist, be visible, and have the matching type (`map`, `custom_logic`, `addon`). Assets from other creators are allowed. The list has at least one map and no duplicates.
 - **R11. Sections.**
@@ -139,6 +139,22 @@ This spec is the contract between AoTTG2-Workshop-Service ("Service") and AoTTG2
   - A Characters section.
   - On a character page: compatible skins, and a "Copy for game" button using `/install` (copy to clipboard and download as `.json`).
   - On a skin part: a `requires` editor and a list of compatible character sets.
+
+## Contract details settled by the Service build (2026-12-13)
+
+The Service session pinned down these names and shapes where the requirements above left them open. Both sessions build against them.
+
+1. **Upload content response.** `PUT /uploads/{id}/content` returns `UploadSessionResponse` `{ uploadId, status, objectKey, expiresAt, completedAt, filename, sizeBytes, contentType, sha256 }`. Payloads reference the upload as `{ uploadId, key, filename, sizeBytes, contentType }`. A Content-Length above `maxBytes` gets 413 before the body is read, and the body must be exactly `sizeBytes`. A failed check marks the session `rejected`; start a new session to retry.
+2. **Experience `Variants`** is an object, as written in R10 above.
+3. **Server-derived payload fields (read-only).** `character_set` payload: `{ file, skins?: [{ slot, skinAssetId }] }`; the server adds `payload.character` (normalized HumanCustomSet fields plus skin URLs). Experiences get `payload.experience` `{ name, category, subCategory, description }`. `dependencies[].assetId` is stored as the GUID, even when a publicId was sent.
+4. **Download response.** `POST /assets/{id}/download-url` takes the body `{ version?, uploadId?, objectKey? }`, and the body is optional. The response adds `version` and `files: [{ assetId, role, version, filename, url }]`. `role` is `experience`, `map`, `mode` or `addon` for an experience bundle, and `file` for a single asset. `url` is null when a dependency is no longer visible. A missing `version` gets 404.
+5. **Asset response.** `AssetResponse` adds `version` (int) and, for experiences only, `dependencies: [{ assetId, publicId, role, pinnedVersion, version, title, creatorName, assetSlug, type, visible }]`. `viewerEngagement` adds `subscribed` (bool).
+6. **PATCH and versions.** `PATCH /assets/{id}` with a `payload` on map, custom_logic, addon, experience or character_set returns 400 and points to `POST /assets/{id}/versions`. Skin types still accept `payload` in PATCH and edit the current version in place. `POST /assets/{id}/versions` takes `{ payload, changelog, label? }` and returns 201 `{ version, label, changelog, createdAt, payload }`. `GET /assets/{id}/versions` returns `{ assetId, latestVersion, versions: [...] }`, newest first.
+7. **Kill switch and bulk moderation.** A blocked write returns 503 `{ error, code }`, with code `uploads_disabled` or `publishing_disabled`. `GET/PUT /moderation/settings` returns `{ uploadsEnabled, publishingEnabled, disabledAssetTypes, message, updatedByAccountId, updatedAt, forceUploadsDisabled, forcePublishingDisabled }`. Bulk hide and restore return `{ affected, skipped }`.
+8. **Subscriptions.** `PUT/DELETE /assets/{id}/subscribe` returns `{ assetId, subscribed, latestVersion, lastSeenVersion }`. Subscribing to your own asset gets 400. `GET /me/subscriptions?page&pageSize` returns `{ total, page, pageSize, subscriptions: [{ asset, latestVersion, lastSeenVersion, hasUpdate, subscribedAt }] }`.
+9. **Lists.** `types=a,b` works on `GET /assets` and on `GET /creators/{name}/assets`; an unknown type gets 400.
+10. **Catalog.** `GET /variants` adds `bodyTypes`, `costumeBodyTypes: { male[], female[] }` and `partCounts: { eye, face, glass, back, head, hat }`.
+11. **Install.** `GET /assets/{id}/install?version=` returns the HumanCustomSet JSON with `Content-Type: application/json`. It counts as a download, and a non-owner caller with a token is subscribed.
 
 ## Design
 - **Service:**
