@@ -1,7 +1,7 @@
 // No runtime imports: tests load this file directly.
 import type { AssetListQuery } from "../api/workshop/types";
 
-export type WorkshopSectionKey = "maps" | "modes" | "addons" | "experiences" | "skins" | "characters";
+export type WorkshopSectionKey = "maps" | "modes" | "addons" | "experiences" | "skins";
 
 export interface WorkshopSection {
   key: WorkshopSectionKey;
@@ -25,23 +25,12 @@ export const WORKSHOP_SECTIONS: readonly WorkshopSection[] = [
     label: "Skins",
     href: "/skins",
     description: "Human skins, skin sets, shifters and skyboxes.",
-    types: ["skin_part", "skin_set", "shifter_skin_set", "skybox_skin_set"],
+    types: ["skin_part", "skin_set", "shifter_skin_set", "skybox_skin_set", "full_preset"],
     subTypes: [
       { type: "skin_part", label: "Skin Parts" },
       { type: "skin_set", label: "Skin Sets" },
       { type: "shifter_skin_set", label: "Shifters" },
       { type: "skybox_skin_set", label: "Skyboxes" },
-    ],
-  },
-  {
-    key: "characters",
-    label: "Characters",
-    href: "/characters",
-    description: "Game-ready characters and full presets.",
-    types: ["character_set", "full_preset"],
-    subTypes: [
-      { type: "character_set", label: "Character Sets" },
-      { type: "full_preset", label: "Full Presets" },
     ],
   },
 ];

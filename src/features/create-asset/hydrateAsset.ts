@@ -5,7 +5,7 @@ import type { AddonForm, AssetKind, CommonAssetForm, CustomLogicForm, MapForm, S
 import { isMetadataOnlyEditType } from "@/lib/workshop/versions";
 
 export function isEditableAsset(asset: WorkshopAsset | null | undefined): asset is WorkshopAsset & { type: AssetKind } {
-  return asset?.type === "skin_part" || asset?.type === "skin_set" || asset?.type === "shifter_skin_set" || asset?.type === "skybox_skin_set" || asset?.type === "map" || asset?.type === "custom_logic" || asset?.type === "addon" || asset?.type === "experience" || asset?.type === "character_set";
+  return asset?.type === "skin_part" || asset?.type === "skin_set" || asset?.type === "shifter_skin_set" || asset?.type === "skybox_skin_set" || asset?.type === "map" || asset?.type === "custom_logic" || asset?.type === "addon" || asset?.type === "experience";
 }
 
 /** Kinds whose edit page only changes the listing; their content changes through "Publish update" (R23). */
@@ -27,7 +27,7 @@ export function commonFromAsset(asset: WorkshopAsset | null | undefined): Common
 
 export function targetFromSkinPart(payload: SkinPartPayload | Record<string, unknown>): VariantTargetForm {
   const data = payload as SkinPartPayload;
-  return { source: "url", slot: data.slot || "Hair", textureUrl: data.textureUrl || "", textureUrls: data.textureUrls ? { left: data.textureUrls.left ?? "", right: data.textureUrls.right ?? "" } : undefined, variants: Array.isArray(data.variants) ? data.variants : [], boots: data.slot === "Costume" ? data.boots ?? true : undefined, mirror: data.mirror ?? false, hookTilings: data.hookTilings ? { left: String(data.hookTilings.left ?? 1), right: String(data.hookTilings.right ?? 1) } : undefined, requires: data.requires ?? null };
+  return { source: "url", slot: data.slot || "Hair", textureUrl: data.textureUrl || "", textureUrls: data.textureUrls ? { left: data.textureUrls.left ?? "", right: data.textureUrls.right ?? "" } : undefined, variants: Array.isArray(data.variants) ? data.variants : [], boots: data.slot === "Costume" ? data.boots ?? true : undefined, mirror: data.mirror ?? false, hookTilings: data.hookTilings ? { left: String(data.hookTilings.left ?? 1), right: String(data.hookTilings.right ?? 1) } : undefined };
 }
 
 export function displayTargetFromAsset(asset: WorkshopAsset): VariantTargetForm {

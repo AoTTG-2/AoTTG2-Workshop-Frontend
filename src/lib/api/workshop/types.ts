@@ -28,8 +28,7 @@ export type WorkshopAssetType =
   | "map"
   | "custom_logic"
   | "addon"
-  | "experience"
-  | "character_set";
+  | "experience";
 
 export interface WorkshopMedia {
   kind: "thumbnail" | "gallery" | string;
@@ -47,21 +46,7 @@ export interface SkinPartPayload {
   boots?: boolean | null;
   mirror?: boolean | null;
   hookTilings?: HookTilings | null;
-  requires?: SkinPartRequirements | null;
 }
-
-/** R18: which character parts a skin part needs. `sex` follows the game's HumanSex enum (0 male, 1 female). */
-export interface SkinPartRequirements {
-  sex?: number | null;
-  costume?: number | null;
-  bodyType?: CostumeBodyType | null;
-  hair?: string | null;
-  hat?: string | null;
-  head?: string | null;
-  back?: string | null;
-}
-
-export type CostumeBodyType = "UniformA" | "UniformB" | "CasualA" | "CasualB";
 
 export interface SkinSetItem {
   slot?: string;
@@ -173,47 +158,6 @@ export interface ExperiencePayload {
   dependencies?: ExperienceDependency[];
 }
 
-export interface CharacterSkinSlot {
-  slot: string;
-  skinAssetId: string;
-}
-
-/** R17: the HumanCustomSet JSON lives in the uploaded file; `skins` links skin_part assets to slots. */
-export interface CharacterSetPayload {
-  file?: UploadedFileReference | null;
-  skins?: CharacterSkinSlot[];
-}
-
-export type Color255 = [number, number, number, number];
-
-/** The game's HumanCustomSet JSON (Aottg2-Unity Settings/InGame/HumanCustomSet.cs). */
-export interface HumanCustomSet {
-  Name?: string;
-  Preset?: boolean;
-  UniqueId?: string;
-  Sex: number;
-  Eye: number;
-  Face: string;
-  Glass: string;
-  Hair: string;
-  Costume: number;
-  Boots: number;
-  Cape: number;
-  HoodUp: boolean;
-  Logo: number;
-  Hat: string;
-  Head: string;
-  Back: string;
-  SkinColor: Color255;
-  HairColor: Color255;
-  ShirtColor: Color255;
-  StrapsColor: Color255;
-  PantsColor: Color255;
-  JacketColor: Color255;
-  BootsColor: Color255;
-  [skinSlot: `Skin${string}`]: string | number | Color255 | undefined;
-}
-
 export interface WorkshopAsset {
   id: string;
   publicId: string;
@@ -225,7 +169,7 @@ export interface WorkshopAsset {
   descriptionMarkdown?: string | null;
   shortDescription?: string | null;
   media: WorkshopMedia[];
-  payload: SkinPartPayload | SkinSetPayload | ShifterSkinSetPayload | SkyboxSkinSetPayload | CustomLogicPayload | MapPayload | AddonPayload | ExperiencePayload | CharacterSetPayload | Record<string, unknown>;
+  payload: SkinPartPayload | SkinSetPayload | ShifterSkinSetPayload | SkyboxSkinSetPayload | CustomLogicPayload | MapPayload | AddonPayload | ExperiencePayload | Record<string, unknown>;
   tags: string[];
   ownerAuthAccountId: string;
   authorDisplayName: string;
@@ -467,9 +411,4 @@ export interface VariantCatalog {
   humanCompatibilityVariants?: Record<string, WorkshopVariantOption[]>;
   textureUrlAllowlist?: string[];
   textureFileExtensions?: string[];
-  /** R16: costume index → body type, per sex. */
-  costumeBodyTypes?: { male?: string[]; female?: string[] } | null;
-  bodyTypes?: string[] | null;
-  /** R16: part counts, keys `eye`, `face`, `glass`, `back`, `head`, `hat`. */
-  partCounts?: Record<string, number> | null;
 }

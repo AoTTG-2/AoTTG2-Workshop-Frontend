@@ -5,7 +5,7 @@ export const MAX_CHANGELOG = 2000;
 export const MAX_VERSION_LABEL = 32;
 
 /** Asset types whose new version is a new uploaded file (R23 "Publish update"). */
-export const FILE_VERSIONED_TYPES = ["map", "custom_logic", "addon", "experience", "character_set"] as const;
+export const FILE_VERSIONED_TYPES = ["map", "custom_logic", "addon", "experience"] as const;
 
 export function isFileVersionedType(type: string) {
   return (FILE_VERSIONED_TYPES as readonly string[]).includes(type);
@@ -13,7 +13,7 @@ export function isFileVersionedType(type: string) {
 
 /**
  * R12/R23: the next version's payload: the current payload with the new file swapped in.
- * Experiences keep their dependency list, character sets keep their linked skins, maps keep screenshots.
+ * Experiences keep their dependency list, maps keep screenshots.
  */
 export function payloadWithNewFile(asset: Pick<WorkshopAsset, "type" | "payload"> & Partial<Pick<WorkshopAsset, "dependencies">>, file: UploadedFileReference): Record<string, unknown> {
   const payload = (asset.payload ?? {}) as Record<string, unknown>;
@@ -29,7 +29,6 @@ export function payloadWithNewFile(asset: Pick<WorkshopAsset, "type" | "payload"
       })),
     };
   }
-  if (asset.type === "character_set") return { file, ...(Array.isArray(payload.skins) ? { skins: payload.skins } : {}) };
   if (asset.type === "custom_logic" || asset.type === "addon") return { file };
   throw new Error("This asset type is updated from its edit page.");
 }
@@ -61,9 +60,9 @@ function stableStringify(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** Experience and character set edits change the listing only; new files go through Publish Update. */
+/** Experience edits change the listing only; new files go through Publish Update. */
 export function isMetadataOnlyEditType(type: string) {
-  return type === "experience" || type === "character_set";
+  return type === "experience";
 }
 
 const METADATA_KEYS = ["title", "descriptionMarkdown", "shortDescription", "media", "tags", "officialUseContactAllowed"] as const;

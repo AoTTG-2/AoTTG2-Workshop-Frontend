@@ -9,7 +9,7 @@ import { referenceFromUploadSession, type UploadedWorkshopFileReference, type Wo
 
 export { referenceFromUploadSession, type UploadedWorkshopFileReference, type WorkshopUploadSession } from "./upload-reference";
 
-export type WorkshopUploadAssetType = "map" | "custom_logic" | "addon" | "experience" | "character_set";
+export type WorkshopUploadAssetType = "map" | "custom_logic" | "addon" | "experience";
 
 export interface CreateWorkshopUploadRequest {
   assetType: WorkshopUploadAssetType;

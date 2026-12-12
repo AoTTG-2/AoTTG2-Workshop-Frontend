@@ -6,7 +6,6 @@ export const uploadConfig: Record<WorkshopUploadAssetType, { accept: string; all
   custom_logic: { accept: ".cl,.txt,text/plain", allowedExtensions: [".cl", ".txt"], label: "Mode File", limit: "1 MB" },
   addon: { accept: ".addon,.cl,.txt,text/plain", allowedExtensions: [".addon", ".cl", ".txt"], label: "Addon File", limit: "1 MB" },
   experience: { accept: ".json,application/json", allowedExtensions: [".json"], label: "Experience JSON", limit: "256 KB" },
-  character_set: { accept: ".json,application/json", allowedExtensions: [".json"], label: "Character JSON", limit: "64 KB" },
 };
 
 export function isUploadAssetType(type: string): type is WorkshopUploadAssetType {

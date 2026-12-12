@@ -1,10 +1,10 @@
-import { Boxes, FileArchive, FileCode2, Map, Palette, UserRound } from "lucide-react";
+import { Boxes, FileArchive, FileCode2, Map, Palette } from "lucide-react";
 import type { WorkshopAssetType } from "@/lib/api/workshop";
 import { getSection, sectionForType, WORKSHOP_SECTIONS, type WorkshopSectionKey } from "./sections";
 
 export { getSection, sectionForType, sectionQueryTypes, WORKSHOP_SECTIONS, type WorkshopSection, type WorkshopSectionKey } from "./sections";
 
-/** Every cosmetic type: the Skins and Characters sections, plus titan sets (not in a section yet). */
+/** Every cosmetic type: the Skins section, plus titan sets and full presets (not in a section yet). */
 export const SKIN_ASSET_TYPES = [
   "skin_part",
   "skin_set",
@@ -12,7 +12,6 @@ export const SKIN_ASSET_TYPES = [
   "shifter_skin_set",
   "skybox_skin_set",
   "full_preset",
-  "character_set",
 ] as const satisfies readonly WorkshopAssetType[];
 
 /** Gameplay content: Maps, Modes, Addons and Experiences sections. */
@@ -37,7 +36,6 @@ export const WORKSHOP_ASSET_TYPE_LABELS = {
   custom_logic: "Mode",
   addon: "Addon",
   experience: "Experience",
-  character_set: "Character Set",
 } as const satisfies Record<WorkshopAssetType, string>;
 
 export const SECTION_ICONS = {
@@ -46,7 +44,6 @@ export const SECTION_ICONS = {
   addons: FileArchive,
   experiences: Boxes,
   skins: Palette,
-  characters: UserRound,
 } as const satisfies Record<WorkshopSectionKey, typeof Map>;
 
 export const NAV_SECTIONS = WORKSHOP_SECTIONS.map((section) => ({ ...section, icon: SECTION_ICONS[section.key] }));

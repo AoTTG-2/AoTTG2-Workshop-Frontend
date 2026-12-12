@@ -1,5 +1,4 @@
 import type { VariantCatalog } from "@/lib/api/workshop";
-import { cleanRequirements, requirementProblems } from "@/lib/workshop/character";
 import { metadataPatchFrom } from "@/lib/workshop/versions";
 import { bootsLabel, compatibilityVariantOptions, isCompatibilitySlot, isCostumeSlot, isGroupedHooksSlot, isGroupedSlot, isHookSlot, skinTypeLabel } from "./catalog";
 import { mediaFromCommon, normalizeSlug, splitList } from "./form-utils";
@@ -104,8 +103,7 @@ export function buildAsset(kind: AssetKind, common: CommonAssetForm, part: Varia
     const data = skinPartSchema.parse({ ...common, ...part });
     validatePublishMedia(data);
     const assetSlug = normalizeSlug(data.assetSlug);
-    const requires = prepareRequires(part, catalog);
-    return { type: "skin_part", title: data.title, ...(assetSlug ? { assetSlug } : {}), descriptionMarkdown: data.descriptionMarkdown, shortDescription: data.shortDescription, media: mediaFromCommon(data), payload: { category: "human", ...prepareTarget(data, catalog), ...(requires ? { requires } : {}) }, tags: splitList(data.tags) };
+    return { type: "skin_part", title: data.title, ...(assetSlug ? { assetSlug } : {}), descriptionMarkdown: data.descriptionMarkdown, shortDescription: data.shortDescription, media: mediaFromCommon(data), payload: { category: "human", ...prepareTarget(data, catalog) }, tags: splitList(data.tags) };
   }
 
   const data = commonSchema.parse(common);
@@ -118,13 +116,6 @@ export function buildAsset(kind: AssetKind, common: CommonAssetForm, part: Varia
   if (kind === "addon") return { type: "addon", title: data.title, ...(assetSlug ? { assetSlug } : {}), descriptionMarkdown: data.descriptionMarkdown, shortDescription: data.shortDescription, media: mediaFromCommon(data), payload: prepareAddon(addon), tags: splitList(data.tags) };
   if (items.length === 0) throw new Error("Add at least one set item");
   return { type: "skin_set", title: data.title, ...(assetSlug ? { assetSlug } : {}), descriptionMarkdown: data.descriptionMarkdown, shortDescription: data.shortDescription, media: mediaFromCommon(data), payload: { category: "human", items: items.map((item) => prepareSetItem(item, catalog)) }, tags: splitList(data.tags) };
-}
-
-/** R18: validated `requires` for a skin part, or null when it works with any character. */
-export function prepareRequires(part: VariantTargetForm, catalog: VariantCatalog) {
-  const problems = requirementProblems(part.requires, catalog);
-  if (problems.length) throw new Error(problems[0]);
-  return cleanRequirements(part.requires);
 }
 
 /** Listing fields shared by every type, validated. */

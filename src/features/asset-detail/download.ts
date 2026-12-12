@@ -37,8 +37,3 @@ function saveBlob(filename: string, blob: globalThis.Blob) {
   openLink(url, filename);
   globalThis.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-
-/** Saves a JSON value as a local file (used by "Copy for game"). */
-export function saveJsonFile(filename: string, value: unknown) {
-  saveBlob(filename, new globalThis.Blob([JSON.stringify(value, null, 2)], { type: "application/json" }));
-}

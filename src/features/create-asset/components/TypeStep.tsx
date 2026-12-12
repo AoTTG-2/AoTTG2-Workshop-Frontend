@@ -1,4 +1,4 @@
-import { Boxes, FileArchive, Image as ImageIcon, Code2, Map, PersonStanding, UserRound, Zap } from "lucide-react";
+import { Boxes, FileArchive, Image as ImageIcon, Code2, Map, UserRound, Zap } from "lucide-react";
 import { SideCard } from "@/components/SideCard";
 import { legacyGroupedSlots, shifterTargets } from "../constants";
 import { skinTypeIcon, skinTypeLabel, targetSlotPatch } from "../catalog";
@@ -19,12 +19,11 @@ export function TypeStep({ humanPartChoices, kind, part, setKind, setPart, setSh
         <h2 className="font-primary text-2xl uppercase leading-none">What are you publishing?</h2>
         <p className="text-sm text-muted-foreground">Pick one. You can change it until you publish.</p>
       </div>
-      <SideCard title="Skins & characters" variant="secondary" contentClassName="grid auto-rows-fr gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <SideCard title="Skins" variant="secondary" contentClassName="grid auto-rows-fr gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <TypeChoice active={kind === "skin_set"} icon={skinTypeIcon("Set")} title="Skin set" body="Several human parts together, like hair, costume and blades." onClick={() => chooseHuman("skin_set")} />
         <TypeChoice active={skinPartActive} icon={<UserRound className="h-5 w-5" aria-hidden="true" />} title="Single part" body="One human slot, like a hat or a blade trail." onClick={() => chooseHuman("skin_part")} />
         <TypeChoice active={kind === "shifter_skin_set"} icon={<Zap className="h-5 w-5" aria-hidden="true" />} title="Shifter" body="Eren, Annie or Colossal titan texture." onClick={() => selectSkinCategory("shifter")} />
         <TypeChoice active={kind === "skybox_skin_set"} icon={<ImageIcon className="h-5 w-5" aria-hidden="true" />} title="Skybox" body="Six face textures for the sky." onClick={() => selectSkinCategory("skybox")} />
-        <TypeChoice active={kind === "character_set"} icon={<PersonStanding className="h-5 w-5" aria-hidden="true" />} title="Character" body="A game-ready character: upload its JSON or build one." onClick={() => setKind("character_set")} />
       </SideCard>
       <SideCard title="Gameplay" variant="secondary" contentClassName="grid auto-rows-fr gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <TypeChoice active={kind === "map"} icon={<Map className="h-5 w-5" aria-hidden="true" />} title="Map" body="A playable map file." onClick={() => setKind("map")} />

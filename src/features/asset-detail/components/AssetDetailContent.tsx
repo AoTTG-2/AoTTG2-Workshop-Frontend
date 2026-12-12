@@ -12,12 +12,11 @@ import { useAuth } from "@/auth/useAuth";
 import { canModerateAssets } from "@/auth/workshopPermissions";
 import { AssetTag } from "@/components/AssetTag";
 import { ReportDialog } from "@/components/ReportDialog";
-import { assetPath, createAssetDownloadUrl, deleteWorkshopAsset, getCharacterInstallJson, listAssetUsedBy, reportWorkshopAsset, setAssetFavorite, setAssetLike, setAssetSubscription, trackAssetDownload, type AddonPayload, type CustomLogicPayload, type MapPayload, type UploadedFileReference, type WorkshopAsset } from "@/lib/api/workshop";
-import { characterFileName } from "@/lib/workshop/character";
+import { assetPath, createAssetDownloadUrl, deleteWorkshopAsset, listAssetUsedBy, reportWorkshopAsset, setAssetFavorite, setAssetLike, setAssetSubscription, trackAssetDownload, type AddonPayload, type CustomLogicPayload, type MapPayload, type UploadedFileReference, type WorkshopAsset } from "@/lib/api/workshop";
 import { downloadListText, type WorkshopDownloadFile } from "@/lib/workshop/downloads";
 import { isFileVersionedType } from "@/lib/workshop/versions";
 import { useWorkshopStatus } from "@/lib/workshop/useWorkshopStatus";
-import { saveJsonFile, triggerFileDownloads } from "../download";
+import { triggerFileDownloads } from "../download";
 import { toast } from "@/lib/toast";
 import { assetTypeLabel } from "@/lib/workshop/taxonomy";
 import { optimisticEngagement } from "../engagement";
@@ -29,7 +28,6 @@ import { AssetComments } from "./AssetComments";
 import { AssetDetailGallery } from "./AssetDetailGallery";
 import { AssetDetailHeader } from "./AssetDetailHeader";
 import { AssetDetailSidebar } from "./AssetDetailSidebar";
-import { CompatibleAssets } from "./CompatibleAssets";
 import { ExperienceDependencies } from "./ExperienceDependencies";
 import { PublishUpdateDialog } from "./PublishUpdateDialog";
 import { VersionHistory } from "./VersionHistory";
@@ -155,23 +153,7 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
     }
   }
 
-  /** R19/R25: game-ready HumanCustomSet JSON, copied and saved as a file. */
-  async function copyCharacterForGame() {
-    setImportBusy(true);
-    try {
-      const json = await getCharacterInstallJson(asset.publicId || asset.id, getAccessToken());
-      saveJsonFile(characterFileName(asset.title), json);
-      await copyText("character JSON", JSON.stringify(json));
-      void onRefresh();
-    } catch (error) {
-      toast.error("Could not get the character", { description: error instanceof Error ? error.message : "Try again." });
-    } finally {
-      setImportBusy(false);
-    }
-  }
-
   async function importAsset() {
-    if (asset.type === "character_set") return copyCharacterForGame();
     if (collectDownloadReferences(asset).length > 0 || asset.type === "experience") return downloadFiles();
 
     await copyText("asset JSON", JSON.stringify(asset.payload, null, 2));
@@ -364,12 +346,7 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
         <AssetDetailSidebar
           asset={asset}
           category={category}
-          extraCards={
-            <>
-              {asset.type === "skin_part" || asset.type === "character_set" ? <CompatibleAssets asset={asset} /> : null}
-              <VersionHistory asset={asset} canDownload={isFileVersionedType(asset.type) && asset.type !== "character_set"} onDownloadVersion={(version) => void downloadFiles(version)} />
-            </>
-          }
+          extraCards={<VersionHistory asset={asset} canDownload={isFileVersionedType(asset.type)} onDownloadVersion={(version) => void downloadFiles(version)} />}
           reduceMotion={reduceMotion} summary={summary} textureUrls={textureUrls} usedByAssets={usedByAssets} onCopyText={copyText} />
       </div>
 
@@ -406,7 +383,6 @@ export interface ImportAction {
 
 /** Says what the main action does; matches the routing in `importAsset`. */
 function describeImport(asset: WorkshopAsset): ImportAction {
-  if (asset.type === "character_set") return { label: "Copy for game", hint: "Saves the character JSON and copies it to your clipboard", kind: "copy" };
   if (asset.type === "experience") return { label: "Download all", hint: "Downloads the experience with its map, mode and addons", kind: "download" };
   const references = collectDownloadReferences(asset);
   if (references.length === 1) return { label: "Download file", hint: references[0].filename ? `Downloads ${references[0].filename}` : "Downloads the file", kind: "download" };

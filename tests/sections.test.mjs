@@ -7,11 +7,10 @@ assert.deepEqual(WORKSHOP_SECTIONS.map((section) => [section.key, section.types.
   ["modes", "custom_logic"],
   ["addons", "addon"],
   ["experiences", "experience"],
-  ["skins", "skin_part,skin_set,shifter_skin_set,skybox_skin_set"],
-  ["characters", "character_set,full_preset"],
+  ["skins", "skin_part,skin_set,shifter_skin_set,skybox_skin_set,full_preset"],
 ]);
 assert.equal(sectionForType("custom_logic").key, "modes");
-assert.equal(sectionForType("full_preset").key, "characters");
+assert.equal(sectionForType("full_preset").key, "skins");
 assert.equal(sectionForType("titan_skin_set"), null);
 assert.throws(() => getSection("nope"));
 

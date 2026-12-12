@@ -9,7 +9,7 @@ import { workshopStatusQueryKey } from "@/lib/workshop/useWorkshopStatus";
 import { formatDate } from "../utils";
 import { EmptyPanel, LoadingPanel } from "./Common";
 
-const TOGGLEABLE_TYPES = ["map", "custom_logic", "addon", "experience", "character_set", "skin_part", "skin_set", "shifter_skin_set", "skybox_skin_set", "full_preset"];
+const TOGGLEABLE_TYPES = ["map", "custom_logic", "addon", "experience", "skin_part", "skin_set", "shifter_skin_set", "skybox_skin_set", "full_preset"];
 const MAX_MESSAGE = 500;
 
 /** R8/R24: the kill switch. Changes reach every Service instance within 15 seconds. */
@@ -70,7 +70,7 @@ export function WorkshopSettingsPanel() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <ToggleRow id="uploads-enabled" label="Uploads" description="File uploads for maps, modes, addons, experiences and characters." checked={draft.uploadsEnabled} onChange={(uploadsEnabled) => setDraft({ ...draft, uploadsEnabled })} />
+          <ToggleRow id="uploads-enabled" label="Uploads" description="File uploads for maps, modes, addons and experiences." checked={draft.uploadsEnabled} onChange={(uploadsEnabled) => setDraft({ ...draft, uploadsEnabled })} />
           <ToggleRow id="publishing-enabled" label="Publishing" description="Creating assets, publishing versions and editing listings." checked={draft.publishingEnabled} onChange={(publishingEnabled) => setDraft({ ...draft, publishingEnabled })} />
         </div>
 

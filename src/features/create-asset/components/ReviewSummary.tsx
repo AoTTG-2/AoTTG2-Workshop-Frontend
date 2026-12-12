@@ -24,7 +24,7 @@ export function ReviewSummary({
   map: MapForm;
   customLogic: CustomLogicForm;
   addon: AddonForm;
-  /** Overrides the computed summary (experience and character kinds). */
+  /** Overrides the computed summary (experience kind). */
   dataSummary?: string;
 }) {
   return (

@@ -6,7 +6,6 @@ const typeLabels: Record<string, string> = {
   custom_logic: "Mode",
   addon: "Addon",
   experience: "Experience",
-  character_set: "Character set",
 };
 
 /** R24: why uploads of `assetType` are blocked right now, or null when they are allowed. */

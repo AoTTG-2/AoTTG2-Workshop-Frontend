@@ -2,8 +2,8 @@ import { WORKSHOP_CONTENT_API_BASE_URL } from "../../config";
 import { buildAssetListParams } from "../../workshop/sections";
 import { apiErrorFromBody } from "./errors";
 import { authHeaders, jsonAuthInit, optionalAuthInit, parseJson, workshopApiJson, workshopJson, type ApiError } from "./http";
-import type { AssetListQuery, AssetListResponse, HumanCustomSet, PublishAssetVersionRequest, WorkshopAsset, WorkshopAssetVersion } from "./types";
-import { normalizeAssetList, normalizeVersions } from "./normalize";
+import type { AssetListQuery, AssetListResponse, PublishAssetVersionRequest, WorkshopAsset, WorkshopAssetVersion } from "./types";
+import { normalizeVersions } from "./normalize";
 
 export function assetPath(asset: Pick<WorkshopAsset, "creatorName" | "assetSlug" | "publicId">) {
   return asset.creatorName && asset.assetSlug
@@ -158,15 +158,4 @@ export async function setAssetSubscription(accessToken: string, id: string, subs
     headers: { authorization: `Bearer ${accessToken}` },
   });
   return { subscribed: typeof data.subscribed === "boolean" ? data.subscribed : subscribed, latestVersion: data.latestVersion ?? null, lastSeenVersion: data.lastSeenVersion ?? null };
-}
-
-/** R18: compatible character sets for a skin part, or compatible skin parts for a character set. */
-export async function listCompatibleAssets(id: string, accessToken?: string | null): Promise<AssetListResponse> {
-  const data = await workshopJson<Partial<AssetListResponse>>(`/assets/${encodeURIComponent(id)}/compatible`, optionalAuthInit(accessToken));
-  return normalizeAssetList(data);
-}
-
-/** R19: game-ready HumanCustomSet JSON. Counts as a download. */
-export async function getCharacterInstallJson(id: string, accessToken?: string | null): Promise<HumanCustomSet> {
-  return workshopJson<HumanCustomSet>(`/assets/${encodeURIComponent(id)}/install`, optionalAuthInit(accessToken));
 }

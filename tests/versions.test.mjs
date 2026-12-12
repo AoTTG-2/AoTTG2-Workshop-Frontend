@@ -10,7 +10,6 @@ assert.deepEqual(payloadWithNewFile({ type: "experience", payload: { dependencie
   file,
   dependencies: [{ assetId: "m", role: "map", pinnedVersion: 2 }, { assetId: "c", role: "mode" }],
 });
-assert.deepEqual(payloadWithNewFile({ type: "character_set", payload: { skins: [{ slot: "Hair", skinAssetId: "s" }] } }, file), { file, skins: [{ slot: "Hair", skinAssetId: "s" }] });
 assert.throws(() => payloadWithNewFile({ type: "skin_part", payload: {} }, file), /edit page/);
 assert.equal(isFileVersionedType("addon"), true);
 assert.equal(isFileVersionedType("skin_set"), false);
@@ -28,9 +27,8 @@ assert.equal(payloadChanged(undefined, null), false);
 // Experiences keep their dependencies even when only the asset-level `dependencies` field carries them.
 assert.deepEqual(payloadWithNewFile({ type: "experience", payload: {}, dependencies: [{ assetId: "m", role: "map", pinnedVersion: 2, title: "Forest", visible: true }] }, file), { file, dependencies: [{ assetId: "m", role: "map", pinnedVersion: 2 }] });
 
-// R12: edits of experiences and character sets are listing-only.
+// R12: edits of experiences are listing-only.
 assert.equal(isMetadataOnlyEditType("experience"), true);
-assert.equal(isMetadataOnlyEditType("character_set"), true);
 assert.equal(isMetadataOnlyEditType("map"), false);
 // PATCH carries metadata only, never payload or type.
 assert.deepEqual(metadataPatchFrom({ type: "map", title: "T", payload: { file: {} }, tags: ["a"], media: [], officialUseContactAllowed: false, assetSlug: "s" }), { title: "T", tags: ["a"], media: [], officialUseContactAllowed: false });
