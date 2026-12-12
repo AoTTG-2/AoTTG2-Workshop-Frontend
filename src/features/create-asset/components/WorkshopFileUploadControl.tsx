@@ -109,7 +109,7 @@ export function WorkshopFileUploadControl({
     selectFile(null);
   }
 
-  function handleDrop(event: DragEvent<globalThis.HTMLDivElement>) {
+  function handleDrop(event: DragEvent<globalThis.HTMLLabelElement>) {
     event.preventDefault();
     setDragActive(false);
     if (disabled || busy) return;

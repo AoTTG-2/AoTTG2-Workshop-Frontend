@@ -2,7 +2,7 @@
 
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label } from "@aottg2/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Gauge, LogIn, LogOut, ShieldAlert, UserCircle } from "lucide-react";
+import { Gauge, LogIn, LogOut, ShieldAlert, UploadCloud, UserCircle } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -198,28 +198,22 @@ function TopBar() {
           </span>
         </button>
 
-        <nav className="hidden flex-row items-center gap-6 font-primary text-foreground md:flex" aria-label="Primary navigation">
-          <button type="button" className={`workshop-control-free transition-colors duration-150 ease-out hover:text-primary ${discoverActive ? "text-primary" : ""}`} onClick={() => go("/discover")}>
-            DISCOVER
-          </button>
-          <button type="button" className={`workshop-control-free transition-colors duration-150 ease-out hover:text-primary ${skinsActive ? "text-primary" : ""}`} onClick={() => go("/skins")}>
-            SKINS
-          </button>
-          <button type="button" className={`workshop-control-free transition-colors duration-150 ease-out hover:text-primary ${experiencesActive ? "text-primary" : ""}`} onClick={() => go("/experiences")}>
-            EXPERIENCES
-          </button>
-          <button type="button" className={`workshop-control-free transition-colors duration-150 ease-out hover:text-primary ${creatorsActive ? "text-primary" : ""}`} onClick={() => go("/creators")}>
-            CREATORS
-          </button>
+        <nav className="hidden flex-row items-center gap-2 text-foreground md:flex lg:gap-4" aria-label="Primary navigation">
+          <NavTab active={discoverActive} onClick={() => go("/discover")}>Discover</NavTab>
+          <NavTab active={skinsActive} onClick={() => go("/skins")}>Skins</NavTab>
+          <NavTab active={experiencesActive} onClick={() => go("/experiences")}>Experiences</NavTab>
+          <NavTab active={creatorsActive} onClick={() => go("/creators")}>Creators</NavTab>
           {canAccessModeration ? (
-            <button type="button" className={`workshop-control-free inline-flex items-center gap-2 transition-colors duration-150 ease-out hover:text-primary ${moderationActive ? "text-primary" : ""}`} onClick={() => go("/moderation")}>
-              <span className="relative inline-flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-                MODERATION
-                {hasOpenReports ? <NotificationDot /> : null}
-              </span>
-            </button>
+            <NavTab active={moderationActive} label={hasOpenReports ? "Moderation, open reports" : "Moderation"} onClick={() => go("/moderation")}>
+              <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden xl:inline">Moderation</span>
+              {hasOpenReports ? <NotificationDot /> : null}
+            </NavTab>
           ) : null}
+          <Button type="button" size="sm" className="ml-1" onClick={() => go(isAuthenticated ? "/library/publish" : "/login?next=%2Flibrary%2Fpublish")}>
+            <UploadCloud className="h-4 w-4" aria-hidden="true" />
+            Publish
+          </Button>
           <AccountMenu
             accountActive={accountActive}
             accountLabel={accountLabel}
@@ -243,6 +237,7 @@ function TopBar() {
           <MobileNavButton active={skinsActive} onClick={() => go("/skins")}>Skins</MobileNavButton>
           <MobileNavButton active={experiencesActive} onClick={() => go("/experiences")}>Experiences</MobileNavButton>
           <MobileNavButton active={creatorsActive} onClick={() => go("/creators")}>Creators</MobileNavButton>
+          <MobileNavButton onClick={() => go(isAuthenticated ? "/library/publish" : "/login?next=%2Flibrary%2Fpublish")}>Publish</MobileNavButton>
           {canAccessModeration ? <MobileNavButton active={moderationActive} showDot={hasOpenReports} onClick={() => go("/moderation")}>Moderation</MobileNavButton> : null}
           {!isLoading && isAuthenticated ? <MobileNavButton onClick={goProfileOrLogin}>Profile</MobileNavButton> : null}
           <MobileNavButton active={accountActive} disabled={isLoading} showDot={hasUnreadNotifications} onClick={goDashboardOrLogin}>{isLoading ? "Account" : isAuthenticated ? "Dashboard" : "Login"}</MobileNavButton>
@@ -335,6 +330,14 @@ function AccountMenu({ accountActive, accountLabel, hasUnreadNotifications, isAu
         </div>
       </div>
     </div>
+  );
+}
+
+function NavTab({ active, children, label, onClick }: { active: boolean; children: ReactNode; label?: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-current={active ? "page" : undefined} aria-label={label} className="workshop-control-free workshop-brush-tab" onClick={onClick}>
+      {children}
+    </button>
   );
 }
 
