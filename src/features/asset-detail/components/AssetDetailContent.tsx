@@ -13,6 +13,7 @@ import { AssetTag } from "@/components/AssetTag";
 import { ReportDialog } from "@/components/ReportDialog";
 import { assetPath, createAssetDownloadUrl, deleteWorkshopAsset, listAssetUsedBy, reportWorkshopAsset, setAssetFavorite, setAssetLike, trackAssetDownload, type AddonPayload, type CustomLogicPayload, type MapPayload, type UploadedFileReference, type WorkshopAsset } from "@/lib/api/workshop";
 import { toast } from "@/lib/toast";
+import { assetTypeLabel } from "@/lib/workshop/taxonomy";
 import { optimisticEngagement } from "../engagement";
 import { markdownComponents } from "../markdown";
 import { mediaForGallery } from "../media";
@@ -56,6 +57,7 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
     enabled: asset.type === "skin_part",
   });
   const usedByAssets = usedByQuery.data?.assets ?? [];
+  const importAction = describeImport(asset);
 
   useEffect(() => setDisplayAsset(sourceAsset), [sourceAsset]);
 
@@ -238,6 +240,7 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
         onCopyText={copyText}
         onEditAsset={() => router.push(assetPath(asset) + "/edit")}
         onFavoriteAnimationComplete={() => setFavoriteBurst(false)}
+        importAction={importAction}
         onImport={() => void importAsset()}
         onLikeAnimationComplete={() => setLikeBurst(false)}
         onOpenDelete={() => setDeleteOpen(true)}
@@ -289,6 +292,19 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
       <ReportDialog open={reportOpen} title="Report Asset" description="Send this asset to the moderation queue." busy={reportBusy} onOpenChange={setReportOpen} onSubmit={submitAssetReport} />
     </main>
   );
+}
+
+export interface ImportAction {
+  label: string;
+  hint: string;
+  kind: "download" | "copy";
+}
+
+function describeImport(asset: WorkshopAsset): ImportAction {
+  const references = collectDownloadReferences(asset);
+  if (references.length === 1) return { label: "Download file", hint: references[0].filename ? `Downloads ${references[0].filename}` : "Downloads the file", kind: "download" };
+  if (references.length > 1) return { label: "Copy download links", hint: `Copies ${references.length} file links to your clipboard`, kind: "copy" };
+  return { label: `Copy ${assetTypeLabel(asset.type)}`, hint: "Copies the asset data to your clipboard", kind: "copy" };
 }
 
 function collectDownloadReferences(asset: WorkshopAsset) {
