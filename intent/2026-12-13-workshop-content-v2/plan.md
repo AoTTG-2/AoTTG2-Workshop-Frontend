@@ -97,9 +97,9 @@ Contract (changed while building, from the Service session and the updated spec.
   - Experiences carry `dependencies[]` with `visible`; a dependency with `visible: false` shows as unavailable, and its download entry (`url: null`) is skipped.
   - `POST /versions` returns the version record (201), which the client folds into the asset (`assetWithVersion`). `GET /versions` returns `{ assetId, latestVersion, versions }`.
   - The catalog uses `partCounts` with lower-case keys. Settings return `forceUploadsDisabled`/`forcePublishingDisabled`, which the settings panel shows as a warning.
-  - Payload references are `{ uploadId, key, filename, sizeBytes, contentType }`.
+  - Payload references are `{ uploadId, filename, sizeBytes, contentType }`; responses carry no object key, so `key` is sent only for older payloads that already had one.
   - Bulk hide/restore returns `{ affected, skipped }`, and the toast shows both.
-- R4a is in the spec but **not built in the Service yet**: download URLs are still presigned S3 GETs. The browser fetch then fails on CORS and falls back to opening the link, so downloads keep working without the expired-link retry until `/downloads/{token}` ships.
+- R4a is built in the Service (spec items 1, 4, 12): every download `url` is `/v1/workshop/downloads/{token}`, which allows CORS from the workshop origins and exposes `Content-Disposition`, so the fetch-and-save path and the retry once on 404 apply. Link navigation remains only as the fallback for network failures.
 - `PATCH /assets/{id}` rejects `payload` for map/mode/addon/experience/character_set, so editing those sends a metadata PATCH and, when the payload changed, `POST /versions` with a changelog (the description step asks for one). Experience and character set edits are metadata-only in the wizard; new files go through Publish Update on the asset page.
 
 Behaviour:
