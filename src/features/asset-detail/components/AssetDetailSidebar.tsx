@@ -1,4 +1,5 @@
 import { Button } from "@aottg2/ui";
+import { Copy } from "lucide-react";
 import type { ReactNode } from "react";
 import { motion } from "motion/react";
 import { AssetTag, AssetTagLink } from "@/components/AssetTag";
@@ -71,11 +72,12 @@ export function AssetDetailSidebar({ asset, category, extraCards, reduceMotion, 
       ) : null}
 
       <motion.div initial={motionInitial(reduceMotion, 8)} animate={motionAnimate} transition={motionTransition(0.2)}>
-        <SideCard title="Payload" variant="secondary">
+        <SideCard title="What's inside" variant="secondary">
           <AssetSummary asset={asset} />
-          {textureUrls.length > 0 ? (
-            <Button className="mt-3 w-full" type="button" variant="ghost" onClick={() => void onCopyText("texture URLs", textureUrls.join("\n"))}>
-              Copy Texture URLs
+          {textureUrls.length > 1 ? (
+            <Button className="mt-3 w-full" type="button" variant="secondary" onClick={() => void onCopyText("texture links", textureUrls.join("\n"))}>
+              <Copy className="h-4 w-4" aria-hidden="true" />
+              Copy all {textureUrls.length} links
             </Button>
           ) : null}
         </SideCard>

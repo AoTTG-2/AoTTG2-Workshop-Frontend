@@ -33,6 +33,8 @@ export function WorkshopAssetCard({ asset: sourceAsset, interactive = true, quic
   const liked = Boolean(asset.viewerEngagement?.liked);
   const accountId = workshopUser?.authAccountId ?? profile?.accountId;
   const isOwnAsset = Boolean(accountId && accountId === asset.ownerAuthAccountId);
+  const visibleTags = asset.tags.slice(0, 2);
+  const hiddenTagCount = asset.tags.length - visibleTags.length;
 
   useEffect(() => {
     setAsset(sourceAsset);
@@ -85,30 +87,31 @@ export function WorkshopAssetCard({ asset: sourceAsset, interactive = true, quic
 
   return (
     <article
-      className={`workshop-hover-card grid overflow-visible border border-border bg-card/60 ${canOpen ? "cursor-pointer" : ""}`}
+      className={`workshop-hover-card flex h-full flex-col overflow-hidden bg-card/60 ${canOpen ? "cursor-pointer" : ""}`}
       role={canOpen ? "link" : undefined}
       tabIndex={canOpen ? 0 : undefined}
       aria-label={canOpen ? `View ${asset.title}` : undefined}
       onClick={canOpen ? openAsset : undefined}
       onKeyDown={canOpen ? handleKeyDown : undefined}
     >
-      <PreviewImage media={thumbnail} title={asset.title} />
-      <div className="flex min-h-56 min-w-0 flex-col gap-2 overflow-hidden p-3">
-        <div className="flex min-w-0 items-baseline gap-1 text-sm text-foreground">
-          <div className="min-w-0 flex-[1_1_0] overflow-hidden">
-            <TooltipProvider delayDuration={150} skipDelayDuration={0}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="workshop-card-title block w-full truncate font-primary font-semibold uppercase" tabIndex={0}>
-                    {asset.title}
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent className="z-[9999] max-w-[min(560px,calc(100vw-2rem))] whitespace-normal break-words">{asset.title}</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </div>
+      <div className="relative">
+        <span className="workshop-type-label">{assetTypeLabel(category)}</span>
+        <PreviewImage media={thumbnail} title={asset.title} seed={asset.id} />
+      </div>
+      <div className="flex min-w-0 flex-col gap-2 overflow-hidden p-3">
+        <div className="grid min-w-0 gap-0.5">
+          <TooltipProvider delayDuration={150} skipDelayDuration={0}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="workshop-card-title block w-full truncate font-primary text-base uppercase leading-tight text-foreground" tabIndex={0}>
+                  {asset.title}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent className="z-[9999] max-w-[min(560px,calc(100vw-2rem))] whitespace-normal break-words">{asset.title}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
           <CreatorIdentityLink
-            className="max-w-[45%] shrink-0 text-xs"
+            className="min-w-0 text-xs"
             nameClassName="truncate"
             displayName={asset.authorDisplayName}
             creatorName={asset.authorCreatorName ?? asset.creatorName}
@@ -119,19 +122,19 @@ export function WorkshopAssetCard({ asset: sourceAsset, interactive = true, quic
           />
         </div>
         <p className="line-clamp-2 min-h-10 text-sm leading-5 text-muted-foreground">{asset.shortDescription || plainPreview(asset.descriptionMarkdown) || summarizeAsset(asset)}</p>
-        <div className="mt-auto flex flex-wrap gap-1.5">
-          <AssetTag variant="category">{assetTypeLabel(category)}</AssetTag>
-          {asset.tags.slice(0, 3).map((assetTag, index) =>
+        <div className="flex min-h-7 min-w-0 flex-wrap gap-1.5 overflow-hidden">
+          {visibleTags.map((assetTag, index) =>
             onTagSelect ? (
-              <AssetTagButton key={`${assetTag}-${index}`} onClick={(event) => handleTagClick(event, assetTag)}>
+              <AssetTagButton key={`${assetTag}-${index}`} className="max-w-[9rem] truncate" onClick={(event) => handleTagClick(event, assetTag)}>
                 {assetTag}
               </AssetTagButton>
             ) : (
               <AssetTag key={`${assetTag}-${index}`}>{assetTag}</AssetTag>
             ),
           )}
+          {hiddenTagCount > 0 ? <AssetTag variant="empty">+{hiddenTagCount}</AssetTag> : null}
         </div>
-        <div className="flex items-center justify-between gap-3 pt-3 text-xs font-semibold uppercase text-muted-foreground">
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-foreground/5 pt-2.5 text-xs font-semibold uppercase text-muted-foreground">
           <div className="flex min-w-0 items-center gap-3">
             <StatIcon icon={<Download className="h-3.5 w-3.5" />} label={formatStatLabel(asset.engagement?.downloadCount ?? 0, "download")} value={asset.engagement?.downloadCount ?? 0} />
             <button
@@ -167,7 +170,7 @@ function StatIcon({ icon, label, value }: { icon: ReactNode; label: string; valu
   );
 }
 
-function PreviewImage({ media, title }: { media?: WorkshopMedia; title: string }) {
+function PreviewImage({ media, title, seed }: { media?: WorkshopMedia; title: string; seed: string }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [sourceIndex, setSourceIndex] = useState(0);
@@ -190,7 +193,11 @@ function PreviewImage({ media, title }: { media?: WorkshopMedia; title: string }
   }, [source]);
 
   if (!media || failed || !source) {
-    return <div className="grid aspect-video place-items-center bg-muted/50 font-primary text-sm uppercase text-muted-foreground">No preview</div>;
+    return (
+      <div className="grid aspect-video place-items-center" style={{ background: generatedCover(seed) }} role="img" aria-label={`${title} has no preview image`}>
+        <span className="line-clamp-2 max-w-[80%] text-center font-primary text-xl uppercase leading-none text-foreground/80">{title}</span>
+      </div>
+    );
   }
 
   return (
@@ -227,6 +234,11 @@ function ThumbnailLoading() {
       </div>
     </div>
   );
+}
+
+function generatedCover(seed: string) {
+  const hue = [...seed].reduce((sum, character) => (sum * 31 + character.charCodeAt(0)) % 360, 7);
+  return `radial-gradient(circle at 30% 20%, hsl(${hue} 45% 28%), transparent 60%), linear-gradient(135deg, hsl(${(hue + 40) % 360} 30% 14%), hsl(0 0% 7%))`;
 }
 
 function selectPreview(media: WorkshopMedia[]) {

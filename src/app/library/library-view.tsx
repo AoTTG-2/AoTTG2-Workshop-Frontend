@@ -1,23 +1,22 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Input } from "@aottg2/ui";
-import { Box, CalendarDays, ChevronDown, Download, Eye, Glasses, Grid3X3, Hammer, HardHat, Image, Palette, ScanFace, Search, Shirt, Sparkles, Swords, ThumbsUp, UploadCloud, User, Zap } from "lucide-react";
+import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@aottg2/ui";
+import { Box, CalendarDays, Download, Eye, Grid3X3, Image, Search, Sparkles, ThumbsUp, UploadCloud, User, X, Zap } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useAuth } from "../../auth/useAuth";
 import { BrowseAssetGrid, BrowseSectionSkeleton, BrowseSectionState } from "../../components/BrowseSection";
 import { Pagination } from "../../components/Pagination";
-import { SideCard } from "../../components/SideCard";
 import { WorkshopAssetCard } from "../../components/WorkshopAssetCard";
 import { assetPath, listAssets, type AssetListQuery, type AssetListResponse } from "../../lib/api/workshop";
 import { toast } from "../../lib/toast";
-import { getSection, NAV_SECTIONS, sectionQueryTypes, type WorkshopSectionKey } from "../../lib/workshop/taxonomy";
+import { assetTypeLabel, getSection, sectionQueryTypes, SECTION_ICONS, type WorkshopSection, type WorkshopSectionKey } from "../../lib/workshop/taxonomy";
 
 const pageSize = 24;
 const typeFilters = [
-  { label: "All", value: "" },
+  { label: "All kinds", value: "" },
   { label: "Skin Parts", value: "skin_part" },
   { label: "Skin Sets", value: "skin_set" },
 ];
@@ -30,11 +29,32 @@ const sortOptions = [
   { label: "Most Thanked", value: "most_liked", icon: ThumbsUp },
   { label: "Most Viewed", value: "most_viewed", icon: Eye },
 ];
-const categoryFilters: Array<{ label: string; category?: string; type?: string; icon: typeof User }> = [
+interface BrowseTab {
+  label: string;
+  category?: string;
+  type?: string;
+  icon: typeof User;
+}
+
+interface ActiveFilter {
+  key: string;
+  label: string;
+  clear: Partial<Record<"q" | "tag" | "type" | "slot" | "target", string>>;
+}
+
+const anyValue = "any";
+const skinTabs: BrowseTab[] = [
+  { label: "All skins", icon: Grid3X3 },
   { label: "Human", category: "human", icon: User },
   { label: "Shifter", category: "shifter", icon: Zap },
   { label: "Skybox", category: "skybox", icon: Image },
 ];
+
+/** R21: skins keep their category tabs; other sections get "All" plus one tab per sub-type. */
+function sectionTabs(section: WorkshopSection): BrowseTab[] {
+  if (section.key === "skins") return skinTabs;
+  return [{ label: `All ${section.label.toLowerCase()}`, icon: SECTION_ICONS[section.key] ?? Grid3X3 }, ...section.subTypes.map((item) => ({ label: item.label, type: item.type, icon: Box }))];
+}
 const humanParts = [
   { slot: "Hair", label: "Hair" },
   { slot: "Eye", label: "Eyes" },
@@ -56,27 +76,6 @@ const humanParts = [
   { slot: "Head", label: "Head Accessory" },
   { slot: "Back", label: "Back Accessory" },
 ];
-const humanPartIcons = {
-  Hair: Sparkles,
-  Eye,
-  Glass: Glasses,
-  Face: ScanFace,
-  Skin: User,
-  Costume: Shirt,
-  Logo: Palette,
-  Blades: Box,
-  AHSS: Box,
-  APG: Box,
-  Gas: Zap,
-  Hoodie: Shirt,
-  WeaponTrail: Swords,
-  Horse: User,
-  Thunderspears: Zap,
-  Hooks: Hammer,
-  Hat: HardHat,
-  Head: ScanFace,
-  Back: Grid3X3,
-} satisfies Record<string, typeof User>;
 const shifterTargets = [
   { label: "Eren", target: "eren" },
   { label: "Annie", target: "annie" },
@@ -101,8 +100,8 @@ export function LibraryView({
   initialQuery,
   sectionKey,
   basePath,
-  title,
-  description,
+  title: titleProp,
+  description: descriptionProp,
   defaultSort = "trending",
 }: LibraryViewProps) {
   const { isAuthenticated } = useAuth();
@@ -113,8 +112,8 @@ export function LibraryView({
   const section = getSection(sectionKey);
   const isSkins = sectionKey === "skins";
   const pagePath = basePath ?? section.href;
-  const pageTitle = title ?? section.label;
-  const pageDescription = description ?? section.description;
+  const title = titleProp ?? section.label;
+  const description = descriptionProp ?? section.description;
   const requestedType = searchParams.get("type") ?? "";
   const type = section.types.includes(requestedType) ? requestedType : "";
   const tag = searchParams.get("tag") ?? "";
@@ -123,10 +122,8 @@ export function LibraryView({
   const target = isSkins ? searchParams.get("target") ?? "" : "";
   const sort = searchParams.get("sort") ?? defaultSort;
   const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
-  const allContentLabel = `All ${section.label}`;
   const humanTypeActive = type === "skin_part" || type === "skin_set" || Boolean(slot);
   const isHumanBrowsing = category === "human" || (!category && humanTypeActive);
-  const showHumanParts = isSkins && (isHumanBrowsing || (!category && !type && !slot && !target));
   const showShifterTypes = category === "shifter";
   const effectiveCategory = isHumanBrowsing ? "human" : category;
   const effectiveType = type;
@@ -178,163 +175,149 @@ export function LibraryView({
     updateParams({ q: searchText.trim(), sort: nextSort, page: 1 });
   }
 
+  const tabs = sectionTabs(section);
+  const tabTypes = tabs.map((tab) => tab.type).filter(Boolean);
+  const activeTab = tabs.find((tab) => (tab.category ? effectiveCategory === tab.category : tab.type ? type === tab.type : !effectiveCategory && !tabTypes.includes(type))) ?? tabs[0];
+  const activeFilters: ActiveFilter[] = [];
+  if (tag) activeFilters.push({ key: "tag", label: `Tag: ${tag}`, clear: { tag: "" } });
+  if (q) activeFilters.push({ key: "q", label: `Search: ${q}`, clear: { q: "" } });
+  if (effectiveType && !tabTypes.includes(effectiveType)) activeFilters.push({ key: "type", label: assetTypeLabel(effectiveType), clear: { type: "" } });
+  if (effectiveSlot) activeFilters.push({ key: "slot", label: `Slot: ${slotLabel(effectiveSlot)}`, clear: { slot: "" } });
+  if (effectiveTarget) activeFilters.push({ key: "target", label: `Shifter: ${formatLabel(effectiveTarget)}`, clear: { target: "" } });
+
+  function selectTab(tab: BrowseTab) {
+    updateParams({ category: tab.category ?? "", type: tab.type ?? "", slot: "", target: "", page: 1 });
+  }
+
+  function clearAllFilters() {
+    setSearchText("");
+    updateParams({ q: "", tag: "", type: activeTab.type ?? "", slot: "", target: "", page: 1 });
+  }
+
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
-      <motion.div className="mb-6 flex flex-wrap items-start justify-between gap-4" initial={motionInitial(reduceMotion, 8)} animate={motionAnimate} transition={motionTransition(0)}>
-        <div>
-          <h1 className="font-primary text-balance text-3xl font-semibold uppercase leading-none tracking-tight">{pageTitle}</h1>
-          <p className="mt-2 max-w-2xl text-pretty text-sm text-muted-foreground">{pageDescription}</p>
+      <motion.header className="mb-5" initial={motionInitial(reduceMotion, 8)} animate={motionAnimate} transition={motionTransition(0)}>
+        <h1 className="font-primary text-balance text-3xl font-semibold uppercase leading-none tracking-tight">{title}</h1>
+        <p className="mt-2 max-w-2xl text-pretty text-sm text-muted-foreground">{description}</p>
+      </motion.header>
+
+      <motion.section className="mb-4 grid gap-4 bg-card/60 p-3 sm:p-4" aria-label="Filters" initial={motionInitial(reduceMotion, 8)} animate={motionAnimate} transition={motionTransition(0.03)}>
+        <div className="workshop-scroll-row -mx-1 gap-x-2 gap-y-1 px-1 py-1" role="tablist" aria-label="Content type">
+          {tabs.map((tab) => (
+            <button key={tab.label} type="button" role="tab" aria-selected={tab === activeTab} className="workshop-control-free workshop-brush-tab shrink-0" onClick={() => selectTab(tab)}>
+              <tab.icon className="h-4 w-4" aria-hidden="true" />
+              {tab.label}
+            </button>
+          ))}
         </div>
-        <Button className="min-h-10 transition-transform active:scale-[0.96]" onClick={handleAddAsset}>
-          <UploadCloud className="h-4 w-4" aria-hidden="true" />
-          PUBLISH ASSET
-        </Button>
-      </motion.div>
 
-      <div className="grid gap-5 lg:grid-cols-[250px_minmax(0,1fr)]">
-        <motion.aside className="grid content-start gap-4" initial={motionInitial(reduceMotion, 8)} animate={motionAnimate} transition={motionTransition(0.03)}>
-          <SideCard title="Category" contentClassName="grid gap-1 p-2">
-            <SideFilterItem active={!category && !type && !slot && !target} icon={<Grid3X3 className="h-4 w-4" />} label={allContentLabel} onClick={() => updateParams({ category: "", type: "", slot: "", target: "", page: 1 })} />
-            {isSkins
-              ? categoryFilters.map((item) => (
-                  <SideFilterItem
-                    key={item.label}
-                    active={Boolean(item.category && effectiveCategory === item.category && !effectiveSlot && !effectiveTarget)}
-                    icon={<item.icon className="h-4 w-4" />}
-                    label={item.label}
-                    onClick={() => updateParams({ category: item.category ?? "", type: "", slot: "", target: "", page: 1 })}
-                  />
-                ))
-              : section.subTypes.map((item) => (
-                  <SideFilterItem key={item.type} active={type === item.type} icon={<Box className="h-4 w-4" />} label={item.label} onClick={() => updateParams({ type: item.type, page: 1 })} />
-                ))}
-          </SideCard>
+        <form className="grid grid-cols-[minmax(0,1fr)_auto] gap-2" role="search" onSubmit={handleSearch}>
+          <div className="relative min-w-0">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input className="h-10 pl-9 text-sm" type="search" aria-label="Search" value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={`Search ${title.toLowerCase()}, creators or tags`} />
+          </div>
+          <Button type="submit">Search</Button>
+        </form>
 
-          <SideCard title="Sections" variant="secondary" contentClassName="grid gap-1 p-2">
-            {NAV_SECTIONS.map((item) => (
-              <SideFilterItem key={item.key} active={item.key === sectionKey} icon={<item.icon className="h-4 w-4" />} label={item.label} onClick={() => router.push(item.href)} />
+        <div className="grid gap-3 md:flex md:flex-wrap md:items-center md:gap-x-4">
+          <div className="workshop-scroll-row items-center gap-1.5" role="group" aria-label="Sort by">
+            <span className="mr-1 font-primary text-xs uppercase tracking-wide text-muted-foreground">Sort</span>
+            {sortOptions.filter((option) => option.value !== "relevance" || q).map((option) => (
+              <button key={option.value} type="button" aria-pressed={sort === option.value} className="workshop-control-free workshop-chip" onClick={() => handleSortSelect(option.value)}>
+                <option.icon className="h-3.5 w-3.5" aria-hidden="true" />
+                {option.label}
+              </button>
             ))}
-          </SideCard>
-
-          {showHumanParts ? (
-            <SideCard title="Human Parts" variant="secondary" contentClassName="grid gap-1 p-2">
-              {humanParts.map((part) => (
-                <SideFilterItem key={part.slot} active={effectiveCategory === "human" && effectiveSlot === part.slot} icon={renderHumanPartIcon(part.slot)} label={part.label} onClick={() => updateParams({ category: "human", type: "", slot: part.slot, page: 1 })} />
-              ))}
-            </SideCard>
+          </div>
+          {isHumanBrowsing ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="workshop-scroll-row max-w-full gap-1.5" role="group" aria-label="Kind">
+                {typeFilters.map((filter) => (
+                  <button key={filter.label} type="button" aria-pressed={effectiveType === filter.value && !effectiveSlot} className="workshop-control-free workshop-chip" onClick={() => updateParams({ category: "human", type: filter.value, slot: "", page: 1 })}>
+                    {filter.label}
+                  </button>
+                ))}
+              </div>
+              <FilterSelect label="Slot" value={effectiveSlot} anyLabel="Any slot" options={humanParts.map((part) => ({ value: part.slot, label: part.label }))} onChange={(value) => updateParams({ category: "human", type: "", slot: value, page: 1 })} />
+            </div>
           ) : null}
           {showShifterTypes ? (
-            <SideCard title="Shifter Type" variant="secondary" contentClassName="grid gap-1 p-2">
-              {shifterTargets.map((item) => (
-                <SideFilterItem key={item.target} active={effectiveTarget === item.target} icon={<Zap className="h-4 w-4" />} label={item.label} onClick={() => updateParams({ category: "shifter", type: "", slot: "", target: item.target, page: 1 })} />
-              ))}
-            </SideCard>
+            <FilterSelect label="Shifter" value={effectiveTarget} anyLabel="Any shifter" options={shifterTargets.map((item) => ({ value: item.target, label: item.label }))} onChange={(value) => updateParams({ category: "shifter", type: "", slot: "", target: value, page: 1 })} />
           ) : null}
-        </motion.aside>
+        </div>
+      </motion.section>
 
-        <section className="min-w-0">
-          <motion.div className="mb-4 grid gap-3 rounded-none border border-border bg-card/50 p-3" initial={motionInitial(reduceMotion, 8)} animate={motionAnimate} transition={motionTransition(0.06)}>
-            <form className="flex flex-col gap-3 sm:flex-row" onSubmit={handleSearch}>
-              <Input className="h-10 text-sm" value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search workshop assets..." />
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="secondary" className="min-h-10 justify-between gap-2">
-                    {renderSortIcon(sort)}
-                    {sortLabel(sort)}
-                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-52">
-                  {sortOptions.map((option) => (
-                    <DropdownMenuItem
-                      key={option.value}
-                      className={`gap-2 ${sort === option.value ? "bg-secondary text-secondary-foreground" : ""}`}
-                      aria-current={sort === option.value ? "true" : undefined}
-                      onSelect={() => handleSortSelect(option.value)}
-                    >
-                      <option.icon className="h-4 w-4" aria-hidden="true" />
-                      {option.label}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button type="submit">Search</Button>
-            </form>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {isHumanBrowsing ? (
-                <div className="flex flex-wrap gap-2">
-                  {typeFilters.map((filter) => (
-                    <Button key={filter.label} type="button" variant={effectiveType === filter.value ? "default" : "ghost"} onClick={() => updateParams({ category: "human", type: filter.value, slot: "", page: 1 })}>
-                      {filter.label}
-                    </Button>
-                  ))}
-                </div>
-              ) : (
-                <div />
+      {activeFilters.length ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2" aria-label="Active filters">
+          {activeFilters.map((filter) => (
+            <button key={filter.key} type="button" className="workshop-control-free workshop-chip max-w-full" aria-pressed="true" aria-label={`Remove ${filter.label}`} onClick={() => { if (filter.key === "q") setSearchText(""); updateParams({ ...filter.clear, page: 1 }); }}>
+              <span className="truncate">{filter.label}</span>
+              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </button>
+          ))}
+          <button type="button" className="workshop-control-free px-2 text-xs font-semibold uppercase text-muted-foreground hover:text-primary" onClick={clearAllFilters}>
+            Clear all
+          </button>
+        </div>
+      ) : null}
+
+      <section className="min-w-0" aria-live="polite">
+        {query.isLoading ? <BrowseSectionSkeleton /> : null}
+        {query.isError ? <BrowseSectionState title={`${title} unavailable`} message="Assets could not be loaded right now. Try again in a moment." /> : null}
+        {query.data && query.data.assets.length === 0 ? (
+          <BrowseSectionState
+            title="Nothing here yet"
+            message={activeFilters.length ? "No assets match these filters. Remove a filter or try a broader search." : `Nobody has published ${activeTab.label.toLowerCase()} yet. Be the first.`}
+            action={activeFilters.length ? <Button type="button" variant="secondary" onClick={clearAllFilters}>Clear filters</Button> : <Button type="button" onClick={handleAddAsset}><UploadCloud className="h-4 w-4" aria-hidden="true" />Publish</Button>}
+          />
+        ) : null}
+        {query.data && query.data.assets.length > 0 ? (
+          <>
+            <p className="mb-3 text-sm text-muted-foreground">
+              {formatRange(page, pageSize, query.data.assets.length, query.data.total)} · {sortLabel(sort)} first
+            </p>
+            <BrowseAssetGrid
+              assets={query.data.assets}
+              renderAsset={(asset, index) => (
+                <motion.div key={asset.id} className="relative z-0 hover:z-50 focus-within:z-50" initial={motionInitial(reduceMotion, 10)} animate={motionAnimate} transition={motionTransition(Math.min(index, 12) * 0.025)}>
+                  <WorkshopAssetCard asset={asset} onOpen={() => router.push(assetPath(asset))} onTagSelect={(nextTag) => updateParams({ tag: nextTag, page: 1 })} />
+                </motion.div>
               )}
-              <div className="flex flex-wrap gap-2">
-                {tag ? <ActivePill label={`Tag: ${tag}`} onClear={() => updateParams({ tag: "", page: 1 })} /> : null}
-                {!isSkins && effectiveType ? <ActivePill label={`Type: ${formatLabel(effectiveType)}`} onClear={() => updateParams({ type: "", page: 1 })} /> : null}
-                {effectiveCategory ? <ActivePill label={`Category: ${formatLabel(effectiveCategory)}`} onClear={() => updateParams({ category: "", type: "", slot: "", target: "", page: 1 })} /> : null}
-                {effectiveSlot ? <ActivePill label={`Part: ${effectiveSlot}`} onClear={() => updateParams({ slot: "", page: 1 })} /> : null}
-                {effectiveTarget ? <ActivePill label={`Shifter: ${formatLabel(effectiveTarget)}`} onClear={() => updateParams({ target: "", page: 1 })} /> : null}
-              </div>
+            />
+            <div className="mt-8">
+              <Pagination page={page} total={query.data.total} pageSize={pageSize} onPage={(nextPage) => updateParams({ page: nextPage })} />
             </div>
-          </motion.div>
-
-          {query.isLoading ? <BrowseSectionSkeleton /> : null}
-          {query.isError ? <BrowseSectionState title="Library unavailable" message="Assets could not be loaded. Check the Workshop API and try again." /> : null}
-          {query.data && query.data.assets.length === 0 ? <BrowseSectionState title="No assets found" message="Try a different search, category, part, or tag filter." /> : null}
-          {query.data && query.data.assets.length > 0 ? (
-            <>
-              <motion.div className="mb-3 flex items-center justify-between gap-3 text-sm text-muted-foreground" initial={motionInitial(reduceMotion, 6)} animate={motionAnimate} transition={motionTransition(0.09)}>
-                <span>Showing {query.data.assets.length} of {query.data.total} assets</span>
-                <span>{sortLabel(sort)} first</span>
-              </motion.div>
-              <BrowseAssetGrid
-                assets={query.data.assets}
-                renderAsset={(asset, index) => (
-                  <motion.div key={asset.id} className="relative z-0 hover:z-50 focus-within:z-50" initial={motionInitial(reduceMotion, 10)} animate={motionAnimate} transition={motionTransition(Math.min(index, 12) * 0.025)}>
-                    <WorkshopAssetCard asset={asset} onOpen={() => router.push(assetPath(asset))} onTagSelect={(nextTag) => updateParams({ tag: nextTag, page: 1 })} />
-                  </motion.div>
-                )}
-              />
-              <motion.div className="mt-8" initial={motionInitial(reduceMotion, 6)} animate={motionAnimate} transition={motionTransition(0.12)}>
-                <Pagination page={page} total={query.data.total} pageSize={pageSize} onPage={(nextPage) => updateParams({ page: nextPage })} />
-              </motion.div>
-            </>
-          ) : null}
-        </section>
-      </div>
+          </>
+        ) : null}
+      </section>
     </main>
   );
 }
 
-function SideFilterItem({ active, icon, label, onClick }: { active: boolean; icon: ReactNode; label: string; onClick: () => void }) {
+function FilterSelect({ label, value, anyLabel, options, onChange }: { label: string; value: string; anyLabel: string; options: Array<{ value: string; label: string }>; onChange: (value: string) => void }) {
   return (
-    <button
-      type="button"
-      aria-current={active ? "page" : undefined}
-      className="flex h-10 min-w-10 w-full items-center gap-3 px-2 font-primary text-sm tracking-wide text-foreground transition-[color,background-color,transform] duration-150 ease-out hover:bg-muted/60 hover:text-primary active:scale-[0.96] aria-[current=page]:bg-muted/70 aria-[current=page]:text-primary"
-      onClick={onClick}
-    >
-      <span className="flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true">{icon}</span>
-      <span className="truncate">{label}</span>
-    </button>
+    <Select value={value || anyValue} onValueChange={(next) => onChange(next === anyValue ? "" : next)}>
+      <SelectTrigger className="h-8 w-auto min-w-36 gap-2 text-sm" aria-label={label}>
+        <span className="font-primary text-xs uppercase text-muted-foreground">{label}</span>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={anyValue}>{anyLabel}</SelectItem>
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
-function renderHumanPartIcon(part: string) {
-  const Icon = humanPartIcons[part as keyof typeof humanPartIcons] ?? Box;
-  return <Icon className="h-4 w-4" />;
+function slotLabel(slot: string) {
+  return humanParts.find((part) => part.slot === slot)?.label ?? slot;
 }
 
-function ActivePill({ label, onClear }: { label: string; onClear: () => void }) {
-  return (
-    <button type="button" className="min-h-8 border border-border px-2 text-xs font-semibold uppercase text-muted-foreground hover:text-primary" onClick={onClear}>
-      {label} x
-    </button>
-  );
+function formatRange(page: number, size: number, count: number, total: number) {
+  const first = (page - 1) * size + 1;
+  return `${first}–${first + count - 1} of ${total} ${total === 1 ? "asset" : "assets"}`;
 }
 
 function formatLabel(value: string) {
@@ -349,11 +332,6 @@ function motionInitial(reduceMotion: boolean | null, y: number) {
 
 function motionTransition(delay: number) {
   return { duration: 0.18, ease: "easeOut" as const, delay };
-}
-
-function renderSortIcon(sort: string) {
-  const Icon = sortOptions.find((option) => option.value === sort)?.icon ?? Search;
-  return <Icon className="h-4 w-4" aria-hidden="true" />;
 }
 
 function sortLabel(sort: string) {

@@ -1,9 +1,10 @@
-import { Button, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@aottg2/ui";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@aottg2/ui";
 import { motion } from "motion/react";
 import { Copy, Download, Eye, Flag, Link as LinkIcon, MessageCircle, MoreHorizontal, Pencil, Star, ThumbsUp, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkshopAsset } from "@/lib/api/workshop";
 import { assetVersion } from "@/lib/workshop/experience";
+import type { ImportAction } from "./AssetDetailContent";
 import { formatCount } from "../format";
 import { motionAnimate, motionInitial, motionTransition, reactionBurst, reactionTap, reactionTransition } from "../motion";
 
@@ -13,9 +14,9 @@ export function AssetDetailHeader({
   canEditAsset,
   extraActions,
   importBusy = false,
-  importLabel = "Import Asset",
   favoriteBurst,
   favorited,
+  importAction,
   isOwnAsset,
   likeBurst,
   liked,
@@ -37,9 +38,9 @@ export function AssetDetailHeader({
   /** Subscribe toggle, Publish Update and similar buttons (R23). */
   extraActions?: ReactNode;
   importBusy?: boolean;
-  importLabel?: string;
   favoriteBurst: boolean;
   favorited: boolean;
+  importAction: ImportAction;
   isOwnAsset: boolean;
   likeBurst: boolean;
   liked: boolean;
@@ -73,10 +74,13 @@ export function AssetDetailHeader({
         </div>
         <TooltipProvider delayDuration={0} skipDelayDuration={0}>
           <div className="flex flex-wrap items-start gap-2 md:justify-end">
-            <Button type="button" disabled={importBusy} onClick={onImport}>
-              <Download className="h-4 w-4" aria-hidden="true" />
-              {importBusy ? "Preparing..." : importLabel}
-            </Button>
+            <div className="grid gap-1">
+              <Button type="button" aria-describedby="asset-import-hint" disabled={importBusy} onClick={onImport}>
+                {importAction.kind === "download" ? <Download className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+                {importBusy ? "Preparing..." : importAction.label}
+              </Button>
+              <span id="asset-import-hint" className="max-w-[16rem] truncate text-xs text-muted-foreground">{importAction.hint}</span>
+            </div>
             {extraActions}
             <Tooltip>
               <TooltipTrigger asChild>
@@ -95,18 +99,21 @@ export function AssetDetailHeader({
               </TooltipTrigger>
               <TooltipContent>{favorited ? "Unfavorite" : "Favorite"}</TooltipContent>
             </Tooltip>
-            <details className="group relative">
-              <summary className="workshop-control-free flex h-10 min-h-10 cursor-pointer list-none items-center border border-border px-3 text-sm font-semibold uppercase text-muted-foreground hover:text-primary [&::-webkit-details-marker]:hidden" aria-label="More actions" title="More actions">
-                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-              </summary>
-              <div className="absolute right-0 top-11 z-20 grid w-44 border border-border bg-popover p-1 text-popover-foreground shadow-md">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="ghost" className="px-3" aria-label="More actions">
+                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-44">
+                <MenuAction icon={<LinkIcon className="h-4 w-4" />} label="Copy link" onClick={() => onCopyText("asset link", publicAssetUrl)} />
                 <MenuAction icon={<Copy className="h-4 w-4" />} label="Copy ID" onClick={() => onCopyText("asset id", asset.publicId)} />
-                <MenuAction icon={<LinkIcon className="h-4 w-4" />} label="Copy Link" onClick={() => onCopyText("asset link", publicAssetUrl)} />
-                {canEditAsset ? <MenuAction icon={<Pencil className="h-4 w-4" />} label="Edit Asset" onClick={onEditAsset} /> : null}
+                {canEditAsset ? <MenuAction icon={<Pencil className="h-4 w-4" />} label="Edit asset" onClick={onEditAsset} /> : null}
+                {!isOwnAsset || canDeleteAsset ? <DropdownMenuSeparator /> : null}
                 {!isOwnAsset ? <MenuAction icon={<Flag className="h-4 w-4" />} label="Report" onClick={onOpenReport} /> : null}
-                {canDeleteAsset ? <MenuAction destructive icon={<Trash2 className="h-4 w-4" />} label="Delete Asset" onClick={onOpenDelete} /> : null}
-              </div>
-            </details>
+                {canDeleteAsset ? <MenuAction destructive icon={<Trash2 className="h-4 w-4" />} label="Delete asset" onClick={onOpenDelete} /> : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </TooltipProvider>
       </div>
@@ -125,9 +132,9 @@ function EngagementStat({ icon, label, value }: { icon: ReactNode; label: string
 
 function MenuAction({ icon, label, destructive = false, onClick }: { icon: ReactNode; label: string; destructive?: boolean; onClick: () => void | Promise<void> }) {
   return (
-    <button type="button" role="menuitem" className={"workshop-control-free flex items-center gap-2 px-2 py-1.5 text-left text-sm font-semibold uppercase hover:bg-accent hover:text-accent-foreground " + (destructive ? "text-destructive" : "text-muted-foreground")} onClick={() => void onClick()}>
+    <DropdownMenuItem className={"gap-2 " + (destructive ? "text-destructive focus:text-destructive" : "")} onSelect={() => void onClick()}>
       {icon}
       {label}
-    </button>
+    </DropdownMenuItem>
   );
 }

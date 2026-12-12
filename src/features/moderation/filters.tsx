@@ -8,8 +8,8 @@ export const statusFilters: { id: ReportStatus; label: string }[] = [
 ];
 
 export const typeFilters: TypeFilter[] = [
-  { id: "all", label: "All", icon: <FileWarning className="h-4 w-4" /> },
-  { id: "asset", label: "Assets", icon: <ShieldAlert className="h-4 w-4" /> },
+  { id: "all", label: "All types", icon: <ShieldAlert className="h-4 w-4" /> },
+  { id: "asset", label: "Assets", icon: <FileWarning className="h-4 w-4" /> },
   { id: "comment", label: "Comments", icon: <MessageCircle className="h-4 w-4" /> },
   { id: "account", label: "Accounts", icon: <UserRound className="h-4 w-4" /> },
 ];

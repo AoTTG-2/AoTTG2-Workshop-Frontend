@@ -1,8 +1,8 @@
 "use client";
 
-import { Badge, Button, Card, CardDescription, CardHeader, CardTitle, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Spinner, StatCard } from "@aottg2/ui";
+import { Badge, Button, Card, CardDescription, CardHeader, CardTitle, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Input, Spinner, StatCard } from "@aottg2/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Flag, FolderOpen, MessageCircle, Search, ThumbsUp, Users } from "lucide-react";
+import { Check, Download, Flag, FolderOpen, Link as LinkIcon, MessageCircle, MoreHorizontal, Search, ThumbsUp, UserPlus, Users } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { FaDiscord, FaFacebookF, FaInstagram, FaYoutube } from "react-icons/fa";
@@ -17,7 +17,7 @@ import { ReportDialog } from "../components/ReportDialog";
 import { Pagination } from "../components/Pagination";
 import { WorkshopAssetCard } from "../components/WorkshopAssetCard";
 import { AUTH_FRONTEND_PROFILE_URL } from "../lib/config";
-import { assetPath, getCreatorAssets, getFeaturedAssets, listAssets, reportWorkshopAccount, setFeaturedAssets, type PublicCreator, type WorkshopAsset } from "../lib/api/workshop";
+import { assetPath, getCreatorAssets, getFeaturedAssets, getPublicCreator, listAssets, reportWorkshopAccount, setCreatorFollow, setFeaturedAssets, type PublicCreator, type WorkshopAsset } from "../lib/api/workshop";
 import { toast } from "../lib/toast";
 
 const maxFeaturedAssets = 6;
@@ -75,6 +75,40 @@ export function CreatorProfile({ creator }: { creator: PublicCreator }) {
     initialData: latestPage === 1 ? { total: creator.stats.assetCount, page: 1, pageSize: latestPageSize, assets: creator.latestAssets } : undefined,
   });
   const latestAssets = latestQuery.data?.assets ?? [];
+  const viewerCreatorQuery = useQuery({
+    queryKey: ["workshop", "creator", creator.creatorName, viewerProfile?.accountId],
+    queryFn: () => getPublicCreator(creator.creatorName, token),
+    enabled: Boolean(isAuthenticated && token && !isOwnProfile),
+  });
+  const [followState, setFollowState] = useState<{ following: boolean; followerCount: number } | null>(null);
+  const following = followState?.following ?? viewerCreatorQuery.data?.viewerFollowing ?? false;
+  const followerCount = followState?.followerCount ?? viewerCreatorQuery.data?.followerCount ?? creator.followerCount ?? 0;
+  const follow = useMutation({
+    mutationFn: (next: boolean) => setCreatorFollow(creator.creatorName, next, token!),
+    onMutate: (next) => setFollowState({ following: next, followerCount: Math.max(0, followerCount + (next ? 1 : -1)) }),
+    onSuccess: (result) => setFollowState(result),
+    onError: (error) => {
+      setFollowState(null);
+      toast.error("Could not update follow", { description: error instanceof Error ? error.message : "Try again." });
+    },
+  });
+
+  function toggleFollow() {
+    if (!isAuthenticated || !token) {
+      toast.info("Sign in to follow creators.", { description: "New uploads from creators you follow show in your dashboard." });
+      return;
+    }
+    follow.mutate(!following);
+  }
+
+  async function copyProfileLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.origin + "/" + encodeURIComponent(creator.creatorName));
+      toast.success("Profile link copied", { description: "Copied to clipboard." });
+    } catch {
+      toast.error("Could not copy profile link", { description: "Clipboard access is unavailable or blocked." });
+    }
+  }
 
   useEffect(() => {
     setFeaturedAssetsState(creator.featuredAssets);
@@ -153,10 +187,29 @@ export function CreatorProfile({ creator }: { creator: PublicCreator }) {
                       Edit Profile
                     </Button>
                   ) : (
-                    <Button type="button" variant="destructive" onClick={() => setReportOpen(true)}>
-                      <Flag className="h-4 w-4" aria-hidden="true" />
-                      Report
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button type="button" variant={following ? "secondary" : "default"} aria-pressed={following} disabled={follow.isPending} onClick={toggleFollow}>
+                        {following ? <Check className="h-4 w-4" aria-hidden="true" /> : <UserPlus className="h-4 w-4" aria-hidden="true" />}
+                        {following ? "Following" : "Follow"}
+                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button type="button" variant="ghost" className="px-3" aria-label="More actions">
+                            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="min-w-44">
+                          <DropdownMenuItem className="gap-2" onSelect={() => void copyProfileLink()}>
+                            <LinkIcon className="h-4 w-4" aria-hidden="true" />
+                            Copy profile link
+                          </DropdownMenuItem>
+                          <DropdownMenuItem className="gap-2" onSelect={() => setReportOpen(true)}>
+                            <Flag className="h-4 w-4" aria-hidden="true" />
+                            Report creator
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                   )
                 )}
                 {socialLinks.length ? <SocialLinks links={socialLinks} /> : null}
@@ -167,7 +220,7 @@ export function CreatorProfile({ creator }: { creator: PublicCreator }) {
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <StatCard label="Assets" value={formatCount(creator.stats.assetCount)} hint={`${creator.stats.skinPartCount} parts / ${creator.stats.skinSetCount} sets`} icon={<FolderOpen className="h-5 w-5" />} />
-          <StatCard label="Followers" value={formatCount(creator.followerCount ?? 0)} icon={<Users className="h-5 w-5" />} />
+          <StatCard label="Followers" value={formatCount(followerCount)} icon={<Users className="h-5 w-5" />} />
           <StatCard label="Downloads" value={formatCount(creator.stats.downloadCount)} icon={<Download className="h-5 w-5" />} />
           <StatCard label="Thanks" value={formatCount(creator.stats.likeCount)} icon={<ThumbsUp className="h-5 w-5" />} />
           <StatCard label="Comments" value={formatCount(creator.stats.commentCount)} icon={<MessageCircle className="h-5 w-5" />} />

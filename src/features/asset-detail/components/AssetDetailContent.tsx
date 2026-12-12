@@ -19,6 +19,7 @@ import { isFileVersionedType } from "@/lib/workshop/versions";
 import { useWorkshopStatus } from "@/lib/workshop/useWorkshopStatus";
 import { saveJsonFile, triggerFileDownloads } from "../download";
 import { toast } from "@/lib/toast";
+import { assetTypeLabel } from "@/lib/workshop/taxonomy";
 import { optimisticEngagement } from "../engagement";
 import { markdownComponents } from "../markdown";
 import { mediaForGallery } from "../media";
@@ -73,6 +74,7 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
     enabled: asset.type === "skin_part",
   });
   const usedByAssets = usedByQuery.data?.assets ?? [];
+  const importAction = describeImport(asset);
 
   useEffect(() => setDisplayAsset(sourceAsset), [sourceAsset]);
 
@@ -298,7 +300,6 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
         canDeleteAsset={canDeleteAsset}
         canEditAsset={canEditAsset}
         importBusy={importBusy}
-        importLabel={asset.type === "character_set" ? "Copy for Game" : asset.type === "experience" ? "Download All" : "Import Asset"}
         extraActions={
           <>
             {!isOwnAsset ? (
@@ -325,6 +326,7 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
         onCopyText={copyText}
         onEditAsset={() => router.push(assetPath(asset) + "/edit")}
         onFavoriteAnimationComplete={() => setFavoriteBurst(false)}
+        importAction={importAction}
         onImport={() => void importAsset()}
         onLikeAnimationComplete={() => setLikeBurst(false)}
         onOpenDelete={() => setDeleteOpen(true)}
@@ -388,6 +390,22 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
       <ReportDialog open={reportOpen} title="Report Asset" description="Send this asset to the moderation queue." busy={reportBusy} onOpenChange={setReportOpen} onSubmit={submitAssetReport} />
     </main>
   );
+}
+
+export interface ImportAction {
+  label: string;
+  hint: string;
+  kind: "download" | "copy";
+}
+
+/** Says what the main action does; matches the routing in `importAsset`. */
+function describeImport(asset: WorkshopAsset): ImportAction {
+  if (asset.type === "character_set") return { label: "Copy for game", hint: "Saves the character JSON and copies it to your clipboard", kind: "copy" };
+  if (asset.type === "experience") return { label: "Download all", hint: "Downloads the experience with its map, mode and addons", kind: "download" };
+  const references = collectDownloadReferences(asset);
+  if (references.length === 1) return { label: "Download file", hint: references[0].filename ? `Downloads ${references[0].filename}` : "Downloads the file", kind: "download" };
+  if (references.length > 1) return { label: "Download files", hint: `Downloads ${references.length} files`, kind: "download" };
+  return { label: `Copy ${assetTypeLabel(asset.type)}`, hint: "Copies the asset data to your clipboard", kind: "copy" };
 }
 
 function collectDownloadReferences(asset: WorkshopAsset) {
