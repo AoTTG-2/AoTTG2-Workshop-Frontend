@@ -44,10 +44,10 @@ export function HomeView({ trending, popular }: { trending: WorkshopAsset[]; pop
 
   return (
     <main className="overflow-hidden">
-      <section className="relative isolate min-h-[620px] overflow-hidden border-b border-border px-4 py-14 sm:px-6 lg:min-h-[720px] lg:py-20">
+      <section className="relative isolate overflow-hidden border-b border-border px-4 py-10 sm:px-6 lg:py-14">
         <HeroSlideshow />
-        <div className="relative z-10 mx-auto flex min-h-[520px] w-full max-w-7xl items-end">
-          <motion.div className="max-w-5xl pb-10" initial={motionInitial(reduceMotion, 18)} animate={motionAnimate} transition={{ duration: 0.36, ease: "easeOut" }}>
+        <div className="relative z-10 mx-auto flex min-h-[340px] w-full max-w-7xl items-end lg:min-h-[380px]">
+          <motion.div className="max-w-5xl pb-2" initial={motionInitial(reduceMotion, 18)} animate={motionAnimate} transition={{ duration: 0.36, ease: "easeOut" }}>
             <h1 className="landing-hero-title font-primary uppercase leading-none tracking-tight">
               <span className="landing-hero-kicker">Workshop for</span>
               <img className="landing-hero-logo" src="/brand/logo-aottg2.webp" alt="AoTTG 2" />
