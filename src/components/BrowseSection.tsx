@@ -38,7 +38,7 @@ export function BrowseSectionShell({ title, description, viewAllHref, viewAllLab
 }
 
 export function BrowseAssetGrid({ assets, renderAsset }: BrowseAssetsProps) {
-  return <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{assets.map(renderAsset)}</div>;
+  return <div className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-4">{assets.map(renderAsset)}</div>;
 }
 
 export function BrowseAssetRail({ assets, renderAsset }: BrowseAssetsProps) {
@@ -55,9 +55,9 @@ export function BrowseAssetRail({ assets, renderAsset }: BrowseAssetsProps) {
 
 export function BrowseSectionSkeleton({ count = 9 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-4">
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="grid border border-border bg-card/60">
+        <div key={index} className="grid bg-card/60">
           <div className="aspect-video animate-pulse bg-muted" />
           <div className="grid gap-3 p-3">
             <div className="h-4 animate-pulse bg-muted" />
@@ -70,12 +70,13 @@ export function BrowseSectionSkeleton({ count = 9 }: { count?: number }) {
   );
 }
 
-export function BrowseSectionState({ title, message }: { title: string; message: string }) {
+export function BrowseSectionState({ title, message, action }: { title: string; message: string; action?: ReactNode }) {
   return (
-    <div className="grid min-h-60 place-items-center border border-border bg-card/40 p-6 text-center">
-      <div>
+    <div className="grid min-h-60 place-items-center bg-card/40 p-6 text-center">
+      <div className="grid justify-items-center gap-2">
         <h2 className="font-primary text-2xl uppercase text-foreground">{title}</h2>
-        <p className="mt-2 text-sm text-muted-foreground">{message}</p>
+        <p className="max-w-md text-sm text-muted-foreground">{message}</p>
+        {action ? <div className="mt-2">{action}</div> : null}
       </div>
     </div>
   );
