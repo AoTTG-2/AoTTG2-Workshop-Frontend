@@ -4,6 +4,9 @@ import { Button } from "@aottg2/ui";
 import { getAccessToken } from "@/auth/storage";
 import { uploadWorkshopFile, type UploadedWorkshopFileReference, type WorkshopUploadAssetType } from "@/lib/api/workshop";
 import { toast } from "@/lib/toast";
+import { serviceDisabledMessage } from "@/lib/workshop/status";
+import { useWorkshopStatus } from "@/lib/workshop/useWorkshopStatus";
+import { serviceDisabledCode } from "@/lib/api/workshop";
 
 type UploadStatus = "idle" | "selected" | "uploading" | "uploaded" | "failed" | "expired";
 
@@ -17,6 +20,8 @@ interface WorkshopFileUploadControlProps {
   onReferenceChange?: (reference: UploadedWorkshopFileReference | null) => void;
   reference?: DisplayUploadReference | null;
   required?: boolean;
+  /** Checks the file in the browser before uploading (JSON shape); return an error message to reject it. */
+  validateFile?: (file: globalThis.File) => Promise<string | null>;
 }
 
 interface DisplayUploadReference {
@@ -29,14 +34,18 @@ export function WorkshopFileUploadControl({
   accept,
   allowedExtensions = [],
   assetType,
-  disabled = false,
+  disabled: disabledProp = false,
   label,
   onBusyChange,
   onReferenceChange,
   reference = null,
   required = false,
+  validateFile,
 }: WorkshopFileUploadControlProps) {
   const inputId = useId();
+  const workshopStatus = useWorkshopStatus();
+  const blockReason = workshopStatus.uploadBlockReason(assetType);
+  const disabled = disabledProp || Boolean(blockReason);
   const inputRef = useRef<globalThis.HTMLInputElement | null>(null);
   const [file, setFile] = useState<globalThis.File | null>(null);
   const [dragActive, setDragActive] = useState(false);
@@ -68,6 +77,23 @@ export function WorkshopFileUploadControl({
       return;
     }
 
+    if (nextFile && validateFile) {
+      void validateFile(nextFile).then((problem) => {
+        if (!problem) return acceptFile(nextFile);
+        setFile(null);
+        setProgress(0);
+        setMessage(problem);
+        setStatus("failed");
+        onReferenceChange?.(null);
+        if (inputRef.current) inputRef.current.value = "";
+        toast.error("File rejected", { description: problem, id: "workshop-file-upload-error" });
+      });
+      return;
+    }
+    acceptFile(nextFile);
+  }
+
+  function acceptFile(nextFile: globalThis.File | null) {
     setFile(nextFile);
     if (!nextFile && inputRef.current) inputRef.current.value = "";
     setProgress(0);
@@ -95,7 +121,8 @@ export function WorkshopFileUploadControl({
       setMessage("Uploaded");
       onReferenceChange?.(reference);
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : "Upload failed. Retry the upload.";
+      workshopStatus.noteError(error);
+      const errorMessage = serviceDisabledMessage(serviceDisabledCode(error)) ?? (error instanceof Error ? error.message : "Upload failed. Retry the upload.");
       const expired = errorMessage.toLowerCase().includes("expired");
       setStatus(expired ? "expired" : "failed");
       setMessage(expired ? "Upload expired. Re-upload the file." : errorMessage);
@@ -109,7 +136,7 @@ export function WorkshopFileUploadControl({
     selectFile(null);
   }
 
-  function handleDrop(event: DragEvent<globalThis.HTMLDivElement>) {
+  function handleDrop(event: DragEvent<globalThis.HTMLLabelElement>) {
     event.preventDefault();
     setDragActive(false);
     if (disabled || busy) return;
@@ -141,6 +168,7 @@ export function WorkshopFileUploadControl({
             <span>{label}</span>
           </div>
           <p className={`mt-1 text-xs ${statusStyle}`}>{statusLabel(status, required, file, hasReference, message)}</p>
+          {blockReason ? <p className="mt-1 text-xs text-amber-300" role="status">{blockReason}</p> : null}
         </div>
         {file || hasReference ? (
           <Button type="button" variant="ghost" size="icon" disabled={busy} onClick={removeFile} aria-label="Remove selected file">

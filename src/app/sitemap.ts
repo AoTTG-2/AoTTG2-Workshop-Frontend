@@ -2,13 +2,13 @@ import type { MetadataRoute } from "next";
 import { assetPath, listAssets } from "../lib/api/workshop";
 import { LEGAL_PAGES, legalHref } from "../lib/legal";
 import { absoluteUrl } from "../lib/seo";
+import { WORKSHOP_SECTIONS } from "../lib/workshop/sections";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const routes: MetadataRoute.Sitemap = [
     { url: absoluteUrl("/"), changeFrequency: "weekly", priority: 1 },
     { url: absoluteUrl("/discover"), changeFrequency: "daily", priority: 0.9 },
-    { url: absoluteUrl("/skins"), changeFrequency: "daily", priority: 0.85 },
-    { url: absoluteUrl("/experiences"), changeFrequency: "daily", priority: 0.85 },
+    ...WORKSHOP_SECTIONS.map((section) => ({ url: absoluteUrl(section.href), changeFrequency: "daily" as const, priority: 0.85 })),
     { url: absoluteUrl("/creators"), changeFrequency: "daily", priority: 0.8 },
     { url: absoluteUrl("/legal"), changeFrequency: "monthly", priority: 0.5 },
     ...LEGAL_PAGES.map((page) => ({ url: absoluteUrl(legalHref(page.slug)), changeFrequency: "monthly" as const, priority: 0.5 })),

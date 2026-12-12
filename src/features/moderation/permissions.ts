@@ -12,7 +12,7 @@ export function firstAllowedView(reports: boolean, users: boolean, assets: boole
 export function viewAllowed(view: View, reports: boolean, users: boolean, assets: boolean, comments: boolean, audits: boolean) {
   if (view === "reports") return reports;
   if (view === "users") return users;
-  if (view === "assets-hidden" || view === "assets-deleted") return assets;
+  if (view === "assets-hidden" || view === "assets-deleted" || view === "settings") return assets;
   if (view === "comments-hidden") return comments;
   return audits;
 }

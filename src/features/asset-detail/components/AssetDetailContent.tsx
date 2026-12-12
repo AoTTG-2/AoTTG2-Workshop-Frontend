@@ -1,4 +1,5 @@
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@aottg2/ui";
+import { Bell, BellOff, UploadCloud } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
@@ -11,7 +12,12 @@ import { useAuth } from "@/auth/useAuth";
 import { canModerateAssets } from "@/auth/workshopPermissions";
 import { AssetTag } from "@/components/AssetTag";
 import { ReportDialog } from "@/components/ReportDialog";
-import { assetPath, createAssetDownloadUrl, deleteWorkshopAsset, listAssetUsedBy, reportWorkshopAsset, setAssetFavorite, setAssetLike, trackAssetDownload, type AddonPayload, type CustomLogicPayload, type MapPayload, type UploadedFileReference, type WorkshopAsset } from "@/lib/api/workshop";
+import { assetPath, createAssetDownloadUrl, deleteWorkshopAsset, getCharacterInstallJson, listAssetUsedBy, reportWorkshopAsset, setAssetFavorite, setAssetLike, setAssetSubscription, trackAssetDownload, type AddonPayload, type CustomLogicPayload, type MapPayload, type UploadedFileReference, type WorkshopAsset } from "@/lib/api/workshop";
+import { characterFileName } from "@/lib/workshop/character";
+import { downloadListText, type WorkshopDownloadFile } from "@/lib/workshop/downloads";
+import { isFileVersionedType } from "@/lib/workshop/versions";
+import { useWorkshopStatus } from "@/lib/workshop/useWorkshopStatus";
+import { saveJsonFile, triggerFileDownloads } from "../download";
 import { toast } from "@/lib/toast";
 import { optimisticEngagement } from "../engagement";
 import { markdownComponents } from "../markdown";
@@ -22,6 +28,10 @@ import { AssetComments } from "./AssetComments";
 import { AssetDetailGallery } from "./AssetDetailGallery";
 import { AssetDetailHeader } from "./AssetDetailHeader";
 import { AssetDetailSidebar } from "./AssetDetailSidebar";
+import { CompatibleAssets } from "./CompatibleAssets";
+import { ExperienceDependencies } from "./ExperienceDependencies";
+import { PublishUpdateDialog } from "./PublishUpdateDialog";
+import { VersionHistory } from "./VersionHistory";
 
 export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: WorkshopAsset; onRefresh: () => Promise<unknown> }) {
   const [displayAsset, setDisplayAsset] = useState(sourceAsset);
@@ -38,6 +48,10 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
   const [reportBusy, setReportBusy] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
+  const [publishUpdateOpen, setPublishUpdateOpen] = useState(false);
+  const [subscribeBusy, setSubscribeBusy] = useState(false);
+  const workshopStatus = useWorkshopStatus();
   const activeMedia = media[activeIndex];
   const textureUrls = collectTextureUrls(asset);
   const category = assetCategory(asset);
@@ -50,6 +64,9 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
   const isOwnAsset = Boolean(accountId && accountId === asset.ownerAuthAccountId);
   const canEditAsset = isAuthenticated && (isOwnAsset || canModerateAssets(permissionSource));
   const canDeleteAsset = canEditAsset;
+  const subscribed = Boolean(asset.viewerSubscription?.subscribed);
+  const canPublishUpdate = canEditAsset && isFileVersionedType(asset.type);
+  const publishBlocked = workshopStatus.publishBlockReason(asset.type);
   const usedByQuery = useQuery({
     queryKey: ["workshop", "asset-used-by", asset.publicId || asset.id],
     queryFn: () => listAssetUsedBy(asset.publicId || asset.id, getAccessToken()),
@@ -101,26 +118,59 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
     }
   }
 
-  async function importAsset() {
-    const downloadReferences = collectDownloadReferences(asset);
-    if (downloadReferences.length > 0) {
-      try {
-        const results = await Promise.all(downloadReferences.map((reference) => createAssetDownloadUrl(asset.publicId || asset.id, reference, getAccessToken())));
-        const engagement = [...results].reverse().find((result) => result.engagement)?.engagement;
-        if (engagement) setDisplayAsset((current) => ({ ...current, engagement: engagement.engagement ?? current.engagement, viewerEngagement: engagement.viewerEngagement ?? current.viewerEngagement }));
-        else await onRefresh();
+  /** R13: one request per own file; experiences return their own file plus every dependency. */
+  async function requestDownloads(version?: number): Promise<WorkshopDownloadFile[]> {
+    const references = collectDownloadReferences(asset);
+    const token = getAccessToken();
+    const targets = references.length > 0 ? references : [null];
+    const results = await Promise.all(targets.map((reference) => createAssetDownloadUrl(asset.publicId || asset.id, reference, token, { version })));
+    const engagement = [...results].reverse().find((result) => result.engagement)?.engagement;
+    if (engagement) setDisplayAsset((current) => ({ ...current, engagement: engagement.engagement ?? current.engagement, viewerEngagement: engagement.viewerEngagement ?? current.viewerEngagement }));
+    else void onRefresh();
+    return results.flatMap((result) => result.files);
+  }
 
-        if (results.length === 1) {
-          window.location.assign(results[0].url);
-          return;
-        }
-
-        await copyText("download URLs", results.map((result) => result.url).join("\n"));
-      } catch (error) {
-        toast.error("Could not create download URL", { description: error instanceof Error ? error.message : "Try again." });
-      }
-      return;
+  async function downloadFiles(version?: number) {
+    setImportBusy(true);
+    try {
+      const files = await requestDownloads(version);
+      if (files.length === 0) throw new Error("No files are available for this asset.");
+      await triggerFileDownloads(files, () => requestDownloads(version));
+      if (files.length > 1) toast.success(`Downloaded ${files.length} files`, { description: "Missing one? Copy Links gives fresh links (valid about 5 minutes).", action: { label: "Copy Links", onClick: () => void copyFreshLinks(version) } });
+    } catch (error) {
+      toast.error("Could not create download URL", { description: error instanceof Error ? error.message : "Try again." });
+    } finally {
+      setImportBusy(false);
     }
+  }
+
+  /** R4a: links expire after about 5 minutes, so Copy Links always requests new ones. */
+  async function copyFreshLinks(version?: number) {
+    try {
+      await copyText("download links", downloadListText(await requestDownloads(version)));
+    } catch (error) {
+      toast.error("Could not create download links", { description: error instanceof Error ? error.message : "Try again." });
+    }
+  }
+
+  /** R19/R25: game-ready HumanCustomSet JSON, copied and saved as a file. */
+  async function copyCharacterForGame() {
+    setImportBusy(true);
+    try {
+      const json = await getCharacterInstallJson(asset.publicId || asset.id, getAccessToken());
+      saveJsonFile(characterFileName(asset.title), json);
+      await copyText("character JSON", JSON.stringify(json));
+      void onRefresh();
+    } catch (error) {
+      toast.error("Could not get the character", { description: error instanceof Error ? error.message : "Try again." });
+    } finally {
+      setImportBusy(false);
+    }
+  }
+
+  async function importAsset() {
+    if (asset.type === "character_set") return copyCharacterForGame();
+    if (collectDownloadReferences(asset).length > 0 || asset.type === "experience") return downloadFiles();
 
     await copyText("asset JSON", JSON.stringify(asset.payload, null, 2));
     try {
@@ -128,6 +178,25 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
       await onRefresh();
     } catch {
       // Import still worked; stats can refresh later.
+    }
+  }
+
+  /** R14/R23 */
+  async function toggleSubscription() {
+    const token = getAccessToken();
+    if (!isAuthenticated || !token) {
+      toast.info("Sign in to follow updates.", { description: "You get a notification when a followed asset publishes a new version." });
+      return;
+    }
+    setSubscribeBusy(true);
+    try {
+      const result = await setAssetSubscription(token, asset.publicId || asset.id, !subscribed);
+      setDisplayAsset((current) => ({ ...current, viewerSubscription: { ...current.viewerSubscription, subscribed: result.subscribed } }));
+      toast.success(result.subscribed ? "Following updates" : "Stopped following", { description: result.subscribed ? "You'll be notified about new versions." : "You won't get update notifications for this asset." });
+    } catch (error) {
+      toast.error("Could not change following", { description: error instanceof Error ? error.message : "Try again." });
+    } finally {
+      setSubscribeBusy(false);
     }
   }
 
@@ -228,6 +297,24 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
         asset={asset}
         canDeleteAsset={canDeleteAsset}
         canEditAsset={canEditAsset}
+        importBusy={importBusy}
+        importLabel={asset.type === "character_set" ? "Copy for Game" : asset.type === "experience" ? "Download All" : "Import Asset"}
+        extraActions={
+          <>
+            {!isOwnAsset ? (
+              <Button type="button" variant="secondary" disabled={subscribeBusy} aria-pressed={subscribed} onClick={() => void toggleSubscription()}>
+                {subscribed ? <BellOff className="h-4 w-4" aria-hidden="true" /> : <Bell className="h-4 w-4" aria-hidden="true" />}
+                {subscribed ? "Following" : "Follow Updates"}
+              </Button>
+            ) : null}
+            {canPublishUpdate ? (
+              <Button type="button" variant="secondary" disabled={Boolean(publishBlocked)} title={publishBlocked ?? undefined} onClick={() => setPublishUpdateOpen(true)}>
+                <UploadCloud className="h-4 w-4" aria-hidden="true" />
+                Publish Update
+              </Button>
+            ) : null}
+          </>
+        }
         favoriteBurst={favoriteBurst}
         favorited={favorited}
         isOwnAsset={isOwnAsset}
@@ -259,6 +346,8 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
             onSelect={selectGalleryImage}
           />
 
+          {asset.type === "experience" ? <ExperienceDependencies asset={asset} busy={importBusy} onDownloadAll={() => void downloadFiles()} /> : null}
+
           <motion.section className="border border-border bg-card/50 p-5" initial={motionInitial(reduceMotion, 8)} animate={motionAnimate} transition={motionTransition(0.13)}>
             {asset.descriptionMarkdown ? (
               <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
@@ -270,7 +359,16 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
           </motion.section>
         </motion.section>
 
-        <AssetDetailSidebar asset={asset} category={category} reduceMotion={reduceMotion} summary={summary} textureUrls={textureUrls} usedByAssets={usedByAssets} onCopyText={copyText} />
+        <AssetDetailSidebar
+          asset={asset}
+          category={category}
+          extraCards={
+            <>
+              {asset.type === "skin_part" || asset.type === "character_set" ? <CompatibleAssets asset={asset} /> : null}
+              <VersionHistory asset={asset} canDownload={isFileVersionedType(asset.type) && asset.type !== "character_set"} onDownloadVersion={(version) => void downloadFiles(version)} />
+            </>
+          }
+          reduceMotion={reduceMotion} summary={summary} textureUrls={textureUrls} usedByAssets={usedByAssets} onCopyText={copyText} />
       </div>
 
       <AssetComments asset={asset} onAssetRefresh={onRefresh} />
@@ -286,6 +384,7 @@ export function AssetDetailContent({ asset: sourceAsset, onRefresh }: { asset: W
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {canPublishUpdate ? <PublishUpdateDialog asset={asset} open={publishUpdateOpen} onOpenChange={setPublishUpdateOpen} onPublished={(updated) => { setDisplayAsset((current) => ({ ...current, ...updated })); void onRefresh(); }} /> : null}
       <ReportDialog open={reportOpen} title="Report Asset" description="Send this asset to the moderation queue." busy={reportBusy} onOpenChange={setReportOpen} onSubmit={submitAssetReport} />
     </main>
   );
@@ -295,6 +394,10 @@ function collectDownloadReferences(asset: WorkshopAsset) {
   if (asset.type === "map" && isMapPayload(asset.payload)) return hasDownloadReference(asset.payload.file) ? [asset.payload.file] : [];
   if (asset.type === "custom_logic" && isCustomLogicPayload(asset.payload)) return collectFileBundleReferences(asset.payload);
   if (asset.type === "addon" && isAddonPayload(asset.payload)) return collectFileBundleReferences(asset.payload);
+  if (asset.type === "experience") {
+    const file = (asset.payload as { file?: UploadedFileReference | null }).file;
+    return hasDownloadReference(file) ? [file] : [];
+  }
   return [];
 }
 
@@ -304,5 +407,5 @@ function collectFileBundleReferences(payload: CustomLogicPayload | AddonPayload)
 }
 
 function hasDownloadReference(file: MapPayload["file"]): file is UploadedFileReference & { uploadId: string } {
-  return Boolean(file?.uploadId && (file.key || file.objectKey));
+  return Boolean(file?.uploadId || file?.key || file?.objectKey);
 }

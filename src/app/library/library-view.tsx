@@ -13,8 +13,7 @@ import { SideCard } from "../../components/SideCard";
 import { WorkshopAssetCard } from "../../components/WorkshopAssetCard";
 import { assetPath, listAssets, type AssetListQuery, type AssetListResponse } from "../../lib/api/workshop";
 import { toast } from "../../lib/toast";
-import { listAssetsByTypes } from "../../lib/workshop/asset-groups";
-import { EXPERIENCE_ASSET_TYPES, EXPERIENCE_TYPE_FILTERS, isExperienceAssetType, isSkinAssetType, SKIN_ASSET_TYPES } from "../../lib/workshop/taxonomy";
+import { getSection, NAV_SECTIONS, sectionQueryTypes, type WorkshopSectionKey } from "../../lib/workshop/taxonomy";
 
 const pageSize = 24;
 const typeFilters = [
@@ -35,9 +34,7 @@ const categoryFilters: Array<{ label: string; category?: string; type?: string; 
   { label: "Human", category: "human", icon: User },
   { label: "Shifter", category: "shifter", icon: Zap },
   { label: "Skybox", category: "skybox", icon: Image },
-  ...EXPERIENCE_TYPE_FILTERS.map((item) => ({ label: item.label, type: item.type, icon: item.icon })),
 ];
-const skinCategoryFilters = categoryFilters.filter((item) => !item.type);
 const humanParts = [
   { slot: "Hair", label: "Hair" },
   { slot: "Eye", label: "Eyes" },
@@ -90,7 +87,8 @@ interface LibraryViewProps {
   initialData: AssetListResponse;
   initialQuery: AssetListQuery & { page: number; pageSize: number };
   initialError: boolean;
-  mode?: "library" | "skins" | "experiences";
+  /** R21: the section this page browses; its types are sent as one `types=` request. */
+  sectionKey: WorkshopSectionKey;
   basePath?: string;
   title?: string;
   description?: string;
@@ -101,35 +99,34 @@ export function LibraryView({
   initialData,
   initialError,
   initialQuery,
-  mode = "library",
-  basePath = "/library",
-  title = "Library",
-  description = "Browse shared AoTTG2 skins, sets, maps, and custom logic.",
-  defaultSort = "relevance",
+  sectionKey,
+  basePath,
+  title,
+  description,
+  defaultSort = "trending",
 }: LibraryViewProps) {
   const { isAuthenticated } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const reduceMotion = useReducedMotion();
   const q = searchParams.get("q") ?? "";
+  const section = getSection(sectionKey);
+  const isSkins = sectionKey === "skins";
+  const pagePath = basePath ?? section.href;
+  const pageTitle = title ?? section.label;
+  const pageDescription = description ?? section.description;
   const requestedType = searchParams.get("type") ?? "";
-  const type =
-    mode === "skins" && !isSkinAssetType(requestedType)
-      ? ""
-      : mode === "experiences" && !isExperienceAssetType(requestedType)
-        ? ""
-        : requestedType;
+  const type = section.types.includes(requestedType) ? requestedType : "";
   const tag = searchParams.get("tag") ?? "";
-  const category = mode === "experiences" ? "" : searchParams.get("category") ?? "";
-  const slot = mode === "experiences" ? "" : searchParams.get("slot") ?? "";
-  const target = mode === "experiences" ? "" : searchParams.get("target") ?? "";
+  const category = isSkins ? searchParams.get("category") ?? "" : "";
+  const slot = isSkins ? searchParams.get("slot") ?? "" : "";
+  const target = isSkins ? searchParams.get("target") ?? "" : "";
   const sort = searchParams.get("sort") ?? defaultSort;
   const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
-  const filters = mode === "skins" ? skinCategoryFilters : mode === "experiences" ? EXPERIENCE_TYPE_FILTERS : categoryFilters;
-  const allContentLabel = mode === "experiences" ? "All Experiences" : "All content";
+  const allContentLabel = `All ${section.label}`;
   const humanTypeActive = type === "skin_part" || type === "skin_set" || Boolean(slot);
   const isHumanBrowsing = category === "human" || (!category && humanTypeActive);
-  const showHumanParts = mode !== "experiences" && (isHumanBrowsing || (!category && !type && !slot && !target));
+  const showHumanParts = isSkins && (isHumanBrowsing || (!category && !type && !slot && !target));
   const showShifterTypes = category === "shifter";
   const effectiveCategory = isHumanBrowsing ? "human" : category;
   const effectiveType = type;
@@ -142,13 +139,8 @@ export function LibraryView({
   }, [q]);
 
   const query = useQuery({
-    queryKey: ["workshop", "assets", mode, { q, type: effectiveType, tag, category: effectiveCategory, slot: effectiveSlot, target: effectiveTarget, sort, page, pageSize }],
-    queryFn: () => {
-      const browseQuery = { q, type: effectiveType, tag, category: effectiveCategory, slot: normalizeSlotParam(effectiveSlot), target: effectiveTarget, sort, page, pageSize };
-      if (mode === "skins") return listAssetsByTypes(SKIN_ASSET_TYPES, browseQuery);
-      if (mode === "experiences") return listAssetsByTypes(EXPERIENCE_ASSET_TYPES, browseQuery);
-      return listAssets(browseQuery);
-    },
+    queryKey: ["workshop", "assets", sectionKey, { q, type: effectiveType, tag, category: effectiveCategory, slot: effectiveSlot, target: effectiveTarget, sort, page, pageSize }],
+    queryFn: () => listAssets({ q, types: sectionQueryTypes(section, effectiveType), tag, category: effectiveCategory, slot: effectiveSlot, target: effectiveTarget, sort, page, pageSize }),
     initialData: sameQuery(initialQuery, { q, type: effectiveType, tag, category: effectiveCategory, slot: effectiveSlot, target: effectiveTarget, sort, page, pageSize }) && !initialError ? initialData : undefined,
   });
 
@@ -174,7 +166,7 @@ export function LibraryView({
     if (next.q !== undefined || next.type !== undefined || next.tag !== undefined || next.category !== undefined || next.slot !== undefined || next.target !== undefined || next.sort !== undefined) {
       params.delete("page");
     }
-    router.push(`${basePath}${params.size ? `?${params}` : ""}`);
+    router.push(`${pagePath}${params.size ? `?${params}` : ""}`);
   }
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
@@ -190,8 +182,8 @@ export function LibraryView({
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
       <motion.div className="mb-6 flex flex-wrap items-start justify-between gap-4" initial={motionInitial(reduceMotion, 8)} animate={motionAnimate} transition={motionTransition(0)}>
         <div>
-          <h1 className="font-primary text-balance text-3xl font-semibold uppercase leading-none tracking-tight">{title}</h1>
-          <p className="mt-2 max-w-2xl text-pretty text-sm text-muted-foreground">{description}</p>
+          <h1 className="font-primary text-balance text-3xl font-semibold uppercase leading-none tracking-tight">{pageTitle}</h1>
+          <p className="mt-2 max-w-2xl text-pretty text-sm text-muted-foreground">{pageDescription}</p>
         </div>
         <Button className="min-h-10 transition-transform active:scale-[0.96]" onClick={handleAddAsset}>
           <UploadCloud className="h-4 w-4" aria-hidden="true" />
@@ -203,14 +195,24 @@ export function LibraryView({
         <motion.aside className="grid content-start gap-4" initial={motionInitial(reduceMotion, 8)} animate={motionAnimate} transition={motionTransition(0.03)}>
           <SideCard title="Category" contentClassName="grid gap-1 p-2">
             <SideFilterItem active={!category && !type && !slot && !target} icon={<Grid3X3 className="h-4 w-4" />} label={allContentLabel} onClick={() => updateParams({ category: "", type: "", slot: "", target: "", page: 1 })} />
-            {filters.map((item) => (
-              <SideFilterItem
-                key={item.label}
-                active={Boolean((filterCategory(item) && effectiveCategory === filterCategory(item) && !effectiveSlot && !effectiveTarget) || (filterType(item) && type === filterType(item)))}
-                icon={<item.icon className="h-4 w-4" />}
-                label={item.label}
-                onClick={() => updateParams({ category: filterCategory(item) ?? "", type: filterType(item) ?? "", slot: "", target: "", page: 1 })}
-              />
+            {isSkins
+              ? categoryFilters.map((item) => (
+                  <SideFilterItem
+                    key={item.label}
+                    active={Boolean(item.category && effectiveCategory === item.category && !effectiveSlot && !effectiveTarget)}
+                    icon={<item.icon className="h-4 w-4" />}
+                    label={item.label}
+                    onClick={() => updateParams({ category: item.category ?? "", type: "", slot: "", target: "", page: 1 })}
+                  />
+                ))
+              : section.subTypes.map((item) => (
+                  <SideFilterItem key={item.type} active={type === item.type} icon={<Box className="h-4 w-4" />} label={item.label} onClick={() => updateParams({ type: item.type, page: 1 })} />
+                ))}
+          </SideCard>
+
+          <SideCard title="Sections" variant="secondary" contentClassName="grid gap-1 p-2">
+            {NAV_SECTIONS.map((item) => (
+              <SideFilterItem key={item.key} active={item.key === sectionKey} icon={<item.icon className="h-4 w-4" />} label={item.label} onClick={() => router.push(item.href)} />
             ))}
           </SideCard>
 
@@ -272,7 +274,7 @@ export function LibraryView({
               )}
               <div className="flex flex-wrap gap-2">
                 {tag ? <ActivePill label={`Tag: ${tag}`} onClear={() => updateParams({ tag: "", page: 1 })} /> : null}
-                {mode === "experiences" && effectiveType ? <ActivePill label={`Type: ${formatLabel(effectiveType)}`} onClear={() => updateParams({ type: "", page: 1 })} /> : null}
+                {!isSkins && effectiveType ? <ActivePill label={`Type: ${formatLabel(effectiveType)}`} onClear={() => updateParams({ type: "", page: 1 })} /> : null}
                 {effectiveCategory ? <ActivePill label={`Category: ${formatLabel(effectiveCategory)}`} onClear={() => updateParams({ category: "", type: "", slot: "", target: "", page: 1 })} /> : null}
                 {effectiveSlot ? <ActivePill label={`Part: ${effectiveSlot}`} onClear={() => updateParams({ slot: "", page: 1 })} /> : null}
                 {effectiveTarget ? <ActivePill label={`Shifter: ${formatLabel(effectiveTarget)}`} onClear={() => updateParams({ target: "", page: 1 })} /> : null}
@@ -333,18 +335,6 @@ function ActivePill({ label, onClear }: { label: string; onClear: () => void }) 
       {label} x
     </button>
   );
-}
-
-function normalizeSlotParam(value: string) {
-  return value;
-}
-
-function filterCategory(item: (typeof categoryFilters)[number] | (typeof EXPERIENCE_TYPE_FILTERS)[number]) {
-  return "category" in item ? item.category : undefined;
-}
-
-function filterType(item: (typeof categoryFilters)[number] | (typeof EXPERIENCE_TYPE_FILTERS)[number]) {
-  return "type" in item ? item.type : undefined;
 }
 
 function formatLabel(value: string) {

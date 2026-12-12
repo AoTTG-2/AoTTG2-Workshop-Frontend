@@ -20,8 +20,8 @@ const heroSlides = [
 
 const categoryLinks = [
   { href: "/skins", label: "Skins", icon: Palette },
-  { href: "/experiences?type=map", label: "Maps", icon: Map },
-  { href: "/experiences?type=custom_logic", label: "Custom Logic", icon: FileCode2 },
+  { href: "/maps", label: "Maps", icon: Map },
+  { href: "/modes", label: "Modes", icon: FileCode2 },
   { href: "/skins?type=skin_set", label: "Skin Sets", icon: Sparkles },
 ];
 
@@ -37,7 +37,7 @@ const creatorCards = [
   { title: "Reach Players", text: "Show up in trending, popular, search, and category browsing.", icon: Sparkles },
 ];
 
-const rotatingWords = ["Skins", "Maps", "Custom Logic", "Skin Sets"];
+const rotatingWords = ["Skins", "Maps", "Modes", "Experiences", "Characters"];
 
 export function HomeView({ trending, popular }: { trending: WorkshopAsset[]; popular: WorkshopAsset[] }) {
   const reduceMotion = useReducedMotion();

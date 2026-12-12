@@ -9,7 +9,7 @@ import type {
   WorkshopAuditEventListResponse,
   WorkshopReport,
 } from "./moderation-types";
-import type { AssetListResponse, WorkshopAsset } from "./types";
+import type { AssetListResponse, WorkshopAsset, WorkshopRuntimeSettings } from "./types";
 
 export async function listModerationReports(accessToken: string, status = "open", targetType?: string, page = 1, pageSize = 24): Promise<ReportListResponse> {
   const params = new URLSearchParams({ status, page: String(page), pageSize: String(pageSize) });
@@ -81,4 +81,31 @@ export async function hideModerationComment(commentId: string, accessToken: stri
 
 export async function restoreModerationComment(commentId: string, accessToken: string): Promise<WorkshopComment> {
   return workshopJson<WorkshopComment>(`/moderation/comments/${encodeURIComponent(commentId)}/restore`, { method: "PUT", headers: { authorization: `Bearer ${accessToken}` } });
+}
+
+/** R8 */
+export async function getWorkshopSettings(accessToken: string): Promise<WorkshopRuntimeSettings> {
+  return workshopJson<WorkshopRuntimeSettings>("/moderation/settings", { headers: { authorization: `Bearer ${accessToken}` } });
+}
+
+export interface UpdateWorkshopSettingsRequest {
+  uploadsEnabled: boolean;
+  publishingEnabled: boolean;
+  disabledAssetTypes: string[];
+  message: string | null;
+}
+
+/** R8 */
+export async function updateWorkshopSettings(accessToken: string, settings: UpdateWorkshopSettingsRequest): Promise<WorkshopRuntimeSettings> {
+  return workshopJson<WorkshopRuntimeSettings>("/moderation/settings", jsonAuthInit("PUT", accessToken, settings));
+}
+
+/** R9: hide every asset of an account. */
+export async function hideAllUserAssets(accessToken: string, accountId: string): Promise<{ affected?: number; skipped?: number }> {
+  return workshopJson<{ affected?: number; skipped?: number }>(`/moderation/users/${encodeURIComponent(accountId)}/hide-assets`, { method: "PUT", headers: { authorization: `Bearer ${accessToken}` } });
+}
+
+/** R9: restore every asset of an account. */
+export async function restoreAllUserAssets(accessToken: string, accountId: string): Promise<{ affected?: number; skipped?: number }> {
+  return workshopJson<{ affected?: number; skipped?: number }>(`/moderation/users/${encodeURIComponent(accountId)}/restore-assets`, { method: "PUT", headers: { authorization: `Bearer ${accessToken}` } });
 }

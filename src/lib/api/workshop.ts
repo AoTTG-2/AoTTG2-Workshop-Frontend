@@ -8,5 +8,7 @@ export * from "./workshop/engagement";
 export * from "./workshop/me";
 export * from "./workshop/moderation";
 export * from "./workshop/moderation-types";
+export * from "./workshop/status";
+export * from "./workshop/errors";
 export * from "./workshop/types";
 export * from "./workshop/uploads";

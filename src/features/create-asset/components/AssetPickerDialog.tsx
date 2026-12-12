@@ -10,13 +10,14 @@ import { cardMotionAnimate } from "../constants";
 import { cardMotionInitial, cardMotionTransition } from "../motion";
 import { skinTypeLabel } from "../catalog";
 
-export function AssetPickerDialog({ open, onOpenChange, slot, selectedId, onSelect }: { open: boolean; onOpenChange: (open: boolean) => void; slot?: string; selectedId?: string | null; onSelect: (asset: WorkshopAsset) => void }) {
+/** Defaults to the user's own human skin parts; `types` + `mine={false}` searches everyone's assets (experience dependencies, R10). */
+export function AssetPickerDialog({ open, onOpenChange, slot, selectedId, onSelect, types, mine = true, title, description }: { open: boolean; onOpenChange: (open: boolean) => void; slot?: string; selectedId?: string | null; onSelect: (asset: WorkshopAsset) => void; types?: readonly string[]; mine?: boolean; title?: string; description?: string }) {
   const [query, setQuery] = useState("");
   const reduceMotion = useReducedMotion();
   const token = getAccessToken();
   const assetsQuery = useQuery({
-    queryKey: ["workshop", "asset-picker", slot ?? "all", query],
-    queryFn: () => listAssets({ mine: true, type: "skin_part", category: "human", slot, q: query, pageSize: 24 }, token),
+    queryKey: ["workshop", "asset-picker", types?.join(",") ?? "skin_part", mine, slot ?? "all", query],
+    queryFn: () => listAssets(types ? { mine, types, q: query, pageSize: 24 } : { mine, type: "skin_part", category: "human", slot, q: query, pageSize: 24 }, token),
     enabled: open,
   });
 
@@ -28,13 +29,13 @@ export function AssetPickerDialog({ open, onOpenChange, slot, selectedId, onSele
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-6xl">
         <DialogHeader>
-          <DialogTitle>{slot ? `Select ${skinTypeLabel(slot)} Asset` : "Select Skin Part Asset"}</DialogTitle>
-          <DialogDescription>Choose one of your published skin parts for this set item.</DialogDescription>
+          <DialogTitle>{title ?? (slot ? `Select ${skinTypeLabel(slot)} Asset` : "Select Skin Part Asset")}</DialogTitle>
+          <DialogDescription>{description ?? "Choose one of your published skin parts for this set item."}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <label className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input className="h-10 pl-9 text-sm" placeholder="Search your assets" value={query} onChange={(event) => setQuery(event.target.value)} />
+            <Input className="h-10 pl-9 text-sm" placeholder={mine ? "Search your assets" : "Search the Workshop"} value={query} onChange={(event) => setQuery(event.target.value)} />
             <span className="sr-only">Search assets</span>
           </label>
           {assetsQuery.isLoading ? (
@@ -55,7 +56,7 @@ export function AssetPickerDialog({ open, onOpenChange, slot, selectedId, onSele
               })}
             </div>
           ) : (
-            <div className="border border-border bg-card/40 p-6 text-sm text-muted-foreground">No matching skin parts yet.</div>
+            <div className="border border-border bg-card/40 p-6 text-sm text-muted-foreground">{types ? "No matching assets." : "No matching skin parts yet."}</div>
           )}
         </div>
       </DialogContent>

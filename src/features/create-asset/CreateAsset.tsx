@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Spinner } from "@aottg2/ui";
@@ -9,15 +9,22 @@ import { getAccessToken } from "@/auth/storage";
 import { useAuth } from "@/auth/useAuth";
 import { canModerateAssets } from "@/auth/workshopPermissions";
 import { SideCard } from "@/components/SideCard";
-import { assetPath, createAsset, getVariantCatalog, setCreatorName, updateAsset, type AddonPayload, type CustomLogicPayload, type MapPayload, type ShifterSkinSetPayload, type SkinSetPayload, type SkyboxSkinSetPayload, type WorkshopAsset } from "@/lib/api/workshop";
+import { assetPath, createAsset, getVariantCatalog, publishAssetVersion, serviceDisabledCode, setCreatorName, updateAssetMetadata, WorkshopApiError, type AddonPayload, type CustomLogicPayload, type MapPayload, type ShifterSkinSetPayload, type SkinSetPayload, type SkyboxSkinSetPayload, type WorkshopAsset } from "@/lib/api/workshop";
+import { defaultCharacterSet } from "@/lib/workshop/character";
+import { buildExperiencePayload, EXPERIENCE_ROLE_TYPES, experienceRowProblem, rowsToCreate, rowsToDependencies } from "@/lib/workshop/experience";
+import { serviceDisabledMessage } from "@/lib/workshop/status";
+import { useWorkshopStatus } from "@/lib/workshop/useWorkshopStatus";
+import { buildVersionRequest, editNeedsVersion } from "@/lib/workshop/versions";
 import { toast } from "@/lib/toast";
 import { targetSlotPatch, blankSetItem, isCompatibilitySlot, skinPartSlot } from "./catalog";
 import { editWizardSteps, fallbackCatalog, legacyGroupedSlots, wizardSteps } from "./constants";
 import { selectError } from "./error";
 import { normalizeSlug } from "./form-utils";
-import { addonFromAsset, blankEditablePart, categoryFromAsset, commonFromAsset, customLogicFromAsset, displayTargetFromAsset, isEditableAsset, mapFromAsset, shifterFromAsset, skyboxFromAsset, targetsFromSkinSet } from "./hydrateAsset";
-import { buildAsset, prepareAddon, prepareCustomLogic, prepareMap, prepareSetItem, prepareShifterSkinSet, prepareSkyboxSkinSet, prepareTarget, updatePayloadFromAssetForm } from "./payload";
-import type { AddonForm, AssetKind, CreateAssetProps, CustomLogicForm, MapForm, ShifterSkinSetForm, SkinCategory, SkyboxSkinSetForm, VariantTargetForm, WizardStep } from "./types";
+import { addonFromAsset, blankEditablePart, categoryFromAsset, commonFromAsset, customLogicFromAsset, displayTargetFromAsset, isEditableAsset, isMetadataOnlyEditKind, mapFromAsset, shifterFromAsset, skyboxFromAsset, targetsFromSkinSet } from "./hydrateAsset";
+import { buildAsset, metadataPatchFromAsset, prepareAddon, prepareCustomLogic, prepareListing, prepareMap, prepareRequires, prepareSetItem, prepareShifterSkinSet, prepareSkyboxSkinSet, prepareTarget } from "./payload";
+import type { AddonForm, AssetKind, CharacterSetForm, CreateAssetProps, CustomLogicForm, ExperienceForm, MapForm, ShifterSkinSetForm, SkinCategory, SkyboxSkinSetForm, VariantTargetForm, WizardStep } from "./types";
+import { CharacterSetFields, characterFingerprint } from "./components/CharacterSetFields";
+import { blankDependency, ExperienceFields } from "./components/ExperienceFields";
 import { commonSchema, validateListingMedia } from "./validation";
 import { CreatorNameDialog } from "./components/CreatorNameDialog";
 import { DataStep } from "./components/DataStep";
@@ -34,11 +41,13 @@ export function CreateAsset({ mode = "create", initialAsset = null }: CreateAsse
   const { data: loadedCatalog } = useQuery({ queryKey: ["workshop", "variants"], queryFn: getVariantCatalog, staleTime: 60 * 60 * 1000 });
   const catalog = loadedCatalog ?? fallbackCatalog;
   const isEdit = mode === "edit";
-  const steps = isEdit ? editWizardSteps : wizardSteps;
+  const workshopStatus = useWorkshopStatus();
   const editableAsset = isEditableAsset(initialAsset) ? initialAsset : null;
   const authorName = profile?.displayName ?? "You";
   const [skinCategory, setSkinCategory] = useState<SkinCategory>(() => categoryFromAsset(editableAsset));
   const [kind, setKind] = useState<AssetKind>(() => editableAsset?.type ?? "skin_part");
+  const metadataOnlyEdit = isEdit && isMetadataOnlyEditKind(kind);
+  const steps = isEdit ? (metadataOnlyEdit ? editWizardSteps.filter((item) => item.key !== "data") : editWizardSteps) : wizardSteps;
   const [step, setStep] = useState<WizardStep>(() => (isEdit ? "listing" : "type"));
   const [common, setCommon] = useState(() => commonFromAsset(editableAsset));
   const [part, setPart] = useState<VariantTargetForm>(() => blankEditablePart(editableAsset));
@@ -48,6 +57,11 @@ export function CreateAsset({ mode = "create", initialAsset = null }: CreateAsse
   const [map, setMap] = useState<MapForm>(() => (editableAsset?.type === "map" ? mapFromAsset(editableAsset.payload as MapPayload) : { file: null }));
   const [customLogic, setCustomLogic] = useState<CustomLogicForm>(() => (editableAsset?.type === "custom_logic" ? customLogicFromAsset(editableAsset.payload as CustomLogicPayload) : { file: null }));
   const [addon, setAddon] = useState<AddonForm>(() => (editableAsset?.type === "addon" ? addonFromAsset(editableAsset.payload as AddonPayload) : { file: null }));
+  const [experience, setExperience] = useState<ExperienceForm>(() => ({ file: null, preview: null, dependencies: [blankDependency("map")] }));
+  const [character, setCharacter] = useState<CharacterSetForm>(() => ({ mode: "upload", set: defaultCharacterSet(), file: null, uploadedFrom: null, skins: [], dropped: [] }));
+  const [changelog, setChangelog] = useState("");
+  /** The form as loaded, so an edit can tell whether the asset data changed (R12: then it becomes a new version). */
+  const initialForms = useRef({ part, items, shifter, skybox, map, customLogic, addon, common });
   const [newSetItem, setNewSetItem] = useState<VariantTargetForm | null>(null);
   const [newSetItemSourceOpen, setNewSetItemSourceOpen] = useState(false);
   const [newSetItemSlotOpen, setNewSetItemSlotOpen] = useState(false);
@@ -72,16 +86,24 @@ export function CreateAsset({ mode = "create", initialAsset = null }: CreateAsse
   const permissionSource = workshopUser ?? profile;
   const canEditAsset = !isEdit || Boolean(editableAsset && isAuthenticated && (accountId === editableAsset.ownerAuthAccountId || canModerateAssets(permissionSource)));
   const cancelPath = editableAsset ? assetPath(editableAsset) : "/discover";
-  const navSteps = isExperienceKind(kind) ? steps.map((item) => item.key === "data" ? { ...item, label: "File" } : item) : steps;
+  const dataStepLabel = kind === "experience" ? "Bundle" : kind === "character_set" ? "Character" : isFileKind(kind) ? "File" : null;
+  const navSteps = dataStepLabel ? steps.map((item) => (item.key === "data" ? { ...item, label: dataStepLabel } : item)) : steps;
+  const publishBlocked = workshopStatus.publishBlockReason(kind);
+  const atFinalStep = stepIndex === steps.length - 1;
 
   const mutation = useMutation({
-    mutationFn: (asset: unknown) => {
+    mutationFn: async (asset: unknown) => {
       const token = getAccessToken();
       if (!token) throw new Error("Not logged in");
       if (isEdit) {
         if (!editableAsset) throw new Error("This asset type cannot be edited yet.");
-        return updateAsset(token, editableAsset.publicId || editableAsset.id, asset);
+        const id = editableAsset.publicId || editableAsset.id;
+        const payload = (asset as { payload?: unknown }).payload;
+        const versionRequest = !metadataOnlyEdit && payload !== undefined && editPayloadChanged(payload) ? buildVersionRequest(payload, changelog, "") : null;
+        const updated = await updateAssetMetadata(token, id, metadataPatchFromAsset(asset));
+        return versionRequest ? publishAssetVersion(token, id, versionRequest) : updated;
       }
+      if (kind === "experience") return publishExperience(token, asset as ReturnType<typeof prepareListing>);
       return createAsset(token, asset);
     },
     onSuccess: (asset) => {
@@ -90,8 +112,73 @@ export function CreateAsset({ mode = "create", initialAsset = null }: CreateAsse
       toast.success(isEdit ? "Asset updated" : "Asset created", { description: isEdit ? "Your changes were saved." : "Your asset was published." });
       router.push(assetPath(asset));
     },
-    onError: (nextError) => toast.error(isEdit ? "Could not update asset" : "Could not create asset", { description: selectError(nextError), id: "create-asset-error" }),
+    onError: (nextError) => {
+      workshopStatus.noteError(nextError);
+      toast.error(isEdit ? "Could not update asset" : "Could not create asset", { description: serviceDisabledMessage(serviceDisabledCode(nextError)) ?? selectError(nextError), id: "create-asset-error" });
+    },
   });
+
+  /**
+   * R22: publish any newly uploaded map/mode/addon first, then the experience that references them.
+   * Created assets are kept in the form, so a retry after a failure does not publish them twice.
+   */
+  async function publishExperience(token: string, listing: ReturnType<typeof prepareListing>) {
+    if (!experience.file) throw new Error("Upload the experience JSON first.");
+    const rows = [...experience.dependencies];
+    for (const row of rowsToCreate(rows)) {
+      const type = EXPERIENCE_ROLE_TYPES[row.role];
+      let created: WorkshopAsset;
+      try {
+        created = await createAsset(token, {
+          type,
+          title: row.title.trim(),
+          descriptionMarkdown: `Part of the experience **${listing.title}**.`,
+          shortDescription: listing.shortDescription,
+          media: listing.media,
+          tags: listing.tags,
+          payload: { file: row.file },
+          officialUseContactAllowed,
+        });
+      } catch (error) {
+        const message = `Could not publish the new ${row.role} "${row.title.trim()}": ${error instanceof Error ? error.message : "try again"}`;
+        throw error instanceof WorkshopApiError ? new WorkshopApiError(message, error.status, error.code) : new Error(message);
+      }
+      rows[rows.indexOf(row)] = { ...row, asset: created };
+      setExperience((current) => ({ ...current, dependencies: current.dependencies.map((item) => (item.key === row.key ? { ...item, asset: created } : item)) }));
+    }
+    return createAsset(token, { ...listing, payload: buildExperiencePayload(experience.file, rowsToDependencies(rows)), officialUseContactAllowed });
+  }
+
+  function editPayloadChanged(payload: unknown) {
+    const initial = initialForms.current;
+    try {
+      const before = (buildAsset(kind, initial.common, initial.part, initial.items, initial.shifter, initial.skybox, initial.map, initial.customLogic, initial.addon, catalog) as { payload?: unknown }).payload;
+      return editNeedsVersion(before, payload);
+    } catch {
+      return true;
+    }
+  }
+
+  function buildCurrentAsset(): Record<string, unknown> {
+    if (metadataOnlyEdit) return prepareListing(common, kind);
+    if (kind === "experience") {
+      const problem = experienceRowProblem(experience.dependencies);
+      if (problem) throw new Error(problem);
+      if (!experience.file) throw new Error("Upload the experience JSON.");
+      return prepareListing(common, "experience");
+    }
+    if (kind === "character_set") {
+      validateCharacter();
+      const skins = character.skins.map((item) => ({ slot: item.slot, skinAssetId: item.asset.id }));
+      return { ...prepareListing(common, "character_set"), payload: { file: character.file, ...(skins.length ? { skins } : {}) } };
+    }
+    return buildAsset(kind, common, part, items, shifter, skybox, map, customLogic, addon, catalog);
+  }
+
+  function validateCharacter() {
+    if (!character.file) throw new Error(character.mode === "build" ? "Save the character before continuing." : "Upload the character JSON.");
+    if (character.mode === "build" && character.uploadedFrom !== characterFingerprint(character.set)) throw new Error("The character changed since it was saved. Save it again.");
+  }
 
   function updateItem(index: number, patch: Partial<VariantTargetForm>) {
     setItems((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, ...patch } : item)));
@@ -140,7 +227,10 @@ export function CreateAsset({ mode = "create", initialAsset = null }: CreateAsse
       validateListingMedia(common);
     }
     if (step === "data") {
-      if (kind === "skin_part") prepareTarget(part, catalog);
+      if (kind === "skin_part") {
+        prepareTarget(part, catalog);
+        prepareRequires(part, catalog);
+      }
       else if (kind === "skin_set") {
         if (items.length === 0) throw new Error("Add at least one set item");
         items.forEach((item) => prepareSetItem(item, catalog));
@@ -148,9 +238,14 @@ export function CreateAsset({ mode = "create", initialAsset = null }: CreateAsse
       else if (kind === "skybox_skin_set") prepareSkyboxSkinSet(skybox, catalog);
       else if (kind === "map") prepareMap(map, common);
       else if (kind === "custom_logic") prepareCustomLogic(customLogic);
+      else if (kind === "experience") {
+        const problem = experienceRowProblem(experience.dependencies);
+        if (problem) throw new Error(problem);
+        if (!experience.file) throw new Error("Upload the experience JSON.");
+      } else if (kind === "character_set") validateCharacter();
       else prepareAddon(addon);
     }
-    if (step === "description") buildAsset(kind, common, part, items, shifter, skybox, map, customLogic, addon, catalog);
+    if (step === "description") buildCurrentAsset();
   }
 
   function updatePublishAttestation(id: PublishAttestationKey, checked: boolean) {
@@ -179,8 +274,15 @@ export function CreateAsset({ mode = "create", initialAsset = null }: CreateAsse
       if (!allRequiredPublishAttestationsAccepted(publishAttestations)) {
         return toast.error("Publish acknowledgements required", { description: "Check every required responsibility box before publishing.", id: "create-asset-error" });
       }
-      const asset = { ...buildAsset(kind, common, part, items, shifter, skybox, map, customLogic, addon, catalog), officialUseContactAllowed };
-      if (isEdit) return mutation.mutate(updatePayloadFromAssetForm(asset));
+      if (publishBlocked) return toast.error(isEdit ? "Saving is turned off" : "Publishing is turned off", { description: publishBlocked, id: "create-asset-error" });
+      const asset = { ...buildCurrentAsset(), officialUseContactAllowed };
+      if (isEdit) {
+        const payload = (asset as { payload?: unknown }).payload;
+        if (!metadataOnlyEdit && payload !== undefined && editPayloadChanged(payload) && !changelog.trim()) {
+          return toast.error("Describe what changed", { description: "The asset data changed, so saving publishes a new version. Followers see your note.", id: "create-asset-error" });
+        }
+        return mutation.mutate(asset);
+      }
       if (!workshopUser) return toast.error("Could not load Workshop profile", { description: "Try again in a moment." });
       if (!workshopUser.creatorName) {
         setPendingAsset(asset);
@@ -229,23 +331,39 @@ export function CreateAsset({ mode = "create", initialAsset = null }: CreateAsse
     <main className="mx-auto w-full max-w-6xl px-6 py-8">
       <header className="mb-8">
         <h1 className="font-primary text-balance text-3xl font-semibold uppercase leading-none tracking-tight">{isEdit ? "Edit Asset" : "Publish Asset"}</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{isEdit ? "Update the current listing, media URLs, and asset data." : "Create skins, maps, custom logic, or addons for the Workshop."}</p>
+        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{isEdit ? (metadataOnlyEdit ? "Update the listing. To change the content, use Publish Update on the asset page." : "Update the listing and asset data. Changing the asset data publishes a new version.") : "Publish skins, characters, maps, modes, addons or experiences."}</p>
       </header>
       <form className="grid gap-8" onSubmit={handleSubmit}>
         <StepNav steps={navSteps} step={step} stepIndex={stepIndex} isEdit={isEdit} onStep={setStep} />
         {step === "type" ? <TypeStep humanPartChoices={humanPartChoices} kind={kind} part={part} setKind={setKind} setPart={setPart} setShifter={setShifter} shifter={shifter} skinCategory={skinCategory} selectSkinCategory={selectSkinCategory} /> : null}
         {step === "listing" ? <ListingStep authorName={authorName} common={common} isEdit={isEdit} kind={kind} setCommon={setCommon} skinCategory={skinCategory} /> : null}
-        {step === "data" ? <DataStep addNewSetItem={() => { if (newSetItem) { setItems((current) => [...current, newSetItem]); setNewSetItem(null); setNewSetItemVariantOpen(false); } }} addNewSetItemAsset={addNewSetItemAsset} addon={addon} catalog={catalog} customLogic={customLogic} items={items} kind={kind} map={map} newSetItem={newSetItem} newSetItemAssetOpen={newSetItemAssetOpen} newSetItemSlotOpen={newSetItemSlotOpen} newSetItemSourceOpen={newSetItemSourceOpen} newSetItemVariantInitialPhase={newSetItemVariantInitialPhase} newSetItemVariantOpen={newSetItemVariantOpen} onUploadBusyChange={updateUploadBusy} part={part} selectNewSetItemSlot={selectNewSetItemSlot} setAddon={setAddon} setCustomLogic={setCustomLogic} setItems={setItems} setMap={setMap} setNewSetItem={setNewSetItem} setNewSetItemAssetOpen={setNewSetItemAssetOpen} setNewSetItemSlotOpen={setNewSetItemSlotOpen} setNewSetItemSourceOpen={setNewSetItemSourceOpen} setNewSetItemVariantOpen={setNewSetItemVariantOpen} setPart={setPart} setShifter={setShifter} setSkybox={setSkybox} shifter={shifter} skybox={skybox} startAddSetItem={startAddSetItem} startAddSetItemAsset={() => { setNewSetItemSourceOpen(false); setNewSetItemAssetOpen(true); }} startAddSetItemUrl={() => { setNewSetItemSourceOpen(false); setNewSetItemSlotOpen(true); }} toggleNewSetItemVariant={(variant) => setNewSetItem((current) => current ? { ...current, variants: current.variants.includes(variant) ? current.variants.filter((item) => item !== variant) : [...current.variants, variant] } : current)} updateItem={updateItem} /> : null}
+        {step === "data" && kind === "experience" ? <ExperienceFields value={experience} onChange={setExperience} onUploadBusyChange={updateUploadBusy} /> : null}
+        {step === "data" && kind === "character_set" ? <CharacterSetFields value={character} catalog={catalog} onChange={setCharacter} onUploadBusyChange={(busy) => updateUploadBusy("character", busy)} /> : null}
+        {step === "data" && kind !== "experience" && kind !== "character_set" ? <DataStep addNewSetItem={() => { if (newSetItem) { setItems((current) => [...current, newSetItem]); setNewSetItem(null); setNewSetItemVariantOpen(false); } }} addNewSetItemAsset={addNewSetItemAsset} addon={addon} catalog={catalog} customLogic={customLogic} items={items} kind={kind} map={map} newSetItem={newSetItem} newSetItemAssetOpen={newSetItemAssetOpen} newSetItemSlotOpen={newSetItemSlotOpen} newSetItemSourceOpen={newSetItemSourceOpen} newSetItemVariantInitialPhase={newSetItemVariantInitialPhase} newSetItemVariantOpen={newSetItemVariantOpen} onUploadBusyChange={updateUploadBusy} part={part} selectNewSetItemSlot={selectNewSetItemSlot} setAddon={setAddon} setCustomLogic={setCustomLogic} setItems={setItems} setMap={setMap} setNewSetItem={setNewSetItem} setNewSetItemAssetOpen={setNewSetItemAssetOpen} setNewSetItemSlotOpen={setNewSetItemSlotOpen} setNewSetItemSourceOpen={setNewSetItemSourceOpen} setNewSetItemVariantOpen={setNewSetItemVariantOpen} setPart={setPart} setShifter={setShifter} setSkybox={setSkybox} shifter={shifter} skybox={skybox} startAddSetItem={startAddSetItem} startAddSetItemAsset={() => { setNewSetItemSourceOpen(false); setNewSetItemAssetOpen(true); }} startAddSetItemUrl={() => { setNewSetItemSourceOpen(false); setNewSetItemSlotOpen(true); }} toggleNewSetItemVariant={(variant) => setNewSetItem((current) => current ? { ...current, variants: current.variants.includes(variant) ? current.variants.filter((item) => item !== variant) : [...current.variants, variant] } : current)} updateItem={updateItem} /> : null}
         {step === "description" ? (
           <>
-            <DescriptionStep addon={addon} common={common} customLogic={customLogic} items={items} kind={kind} map={map} part={part} setCommon={setCommon} shifter={shifter} skybox={skybox} />
+            <DescriptionStep
+              addon={addon}
+              changelog={isEdit && !metadataOnlyEdit ? { value: changelog, required: false, onChange: setChangelog } : undefined}
+              common={common}
+              customLogic={customLogic}
+              dataSummary={dataSummaryFor(kind, experience, character)}
+              items={items}
+              kind={kind}
+              map={map}
+              part={part}
+              setCommon={setCommon}
+              shifter={shifter}
+              skybox={skybox}
+            />
             <PublishAttestations officialUseContactAllowed={officialUseContactAllowed} onAttestationChange={updatePublishAttestation} onOfficialUseContactAllowedChange={setOfficialUseContactAllowed} values={publishAttestations} />
           </>
         ) : null}
+        {publishBlocked && atFinalStep ? <p className="border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100" role="status">{publishBlocked}</p> : null}
         <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-6">
           <Button type="button" variant="ghost" onClick={() => router.push(cancelPath)}>Cancel</Button>
           {stepIndex > 0 ? <Button type="button" variant="secondary" onClick={() => setStep(steps[Math.max(stepIndex - 1, 0)].key)}>Back</Button> : null}
-          <Button type="submit" disabled={mutation.isPending || hasActiveUpload || !canSubmitPublish}>{stepIndex < steps.length - 1 ? "Next" : mutation.isPending ? (isEdit ? "Saving..." : "Creating...") : isEdit ? "Save Changes" : "Publish Asset"}</Button>
+          <Button type="submit" disabled={mutation.isPending || hasActiveUpload || !canSubmitPublish || (atFinalStep && Boolean(publishBlocked))}>{stepIndex < steps.length - 1 ? "Next" : mutation.isPending ? (isEdit ? "Saving..." : "Creating...") : isEdit ? "Save Changes" : "Publish Asset"}</Button>
         </div>
       </form>
       <CreatorNameDialog busy={creatorNameBusy} canSave={canSetCreatorName} creatorNameAccepted={creatorNameAccepted} creatorNameInput={creatorNameInput} onAcceptedChange={setCreatorNameAccepted} onConfirm={() => void confirmCreatorName()} onInputChange={setCreatorNameInput} onOpenChange={updateCreatorDialogOpen} open={creatorDialogOpen} />
@@ -253,8 +371,17 @@ export function CreateAsset({ mode = "create", initialAsset = null }: CreateAsse
   );
 }
 
-function isExperienceKind(kind: AssetKind) {
+function isFileKind(kind: AssetKind) {
   return kind === "map" || kind === "custom_logic" || kind === "addon";
+}
+
+function dataSummaryFor(kind: AssetKind, experience: ExperienceForm, character: CharacterSetForm) {
+  if (kind === "experience") {
+    const count = (role: string) => experience.dependencies.filter((item) => item.role === role).length;
+    return `${experience.preview?.name ?? "Experience"}: ${count("map")} map, ${count("mode")} mode, ${count("addon")} addon${count("addon") === 1 ? "" : "s"}`;
+  }
+  if (kind === "character_set") return `${character.set.Sex === 1 ? "Female" : "Male"} character, costume #${character.set.Costume}${character.skins.length ? `, ${character.skins.length} linked skin${character.skins.length === 1 ? "" : "s"}` : ""}`;
+  return undefined;
 }
 
 function UnavailableState({ button, onClick, text, title }: { button: string; onClick: () => void; text: string; title: string }) {

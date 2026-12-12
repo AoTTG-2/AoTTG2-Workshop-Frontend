@@ -1,4 +1,6 @@
 import type { VariantCatalog } from "@/lib/api/workshop";
+import { cleanRequirements, requirementProblems } from "@/lib/workshop/character";
+import { metadataPatchFrom } from "@/lib/workshop/versions";
 import { bootsLabel, compatibilityVariantOptions, isCompatibilitySlot, isCostumeSlot, isGroupedHooksSlot, isGroupedSlot, isHookSlot, skinTypeLabel } from "./catalog";
 import { mediaFromCommon, normalizeSlug, splitList } from "./form-utils";
 import type { AddonForm, AssetKind, CommonAssetForm, CustomLogicForm, MapForm, ShifterSkinSetForm, SkyboxSkinSetForm, VariantTargetForm } from "./types";
@@ -102,7 +104,8 @@ export function buildAsset(kind: AssetKind, common: CommonAssetForm, part: Varia
     const data = skinPartSchema.parse({ ...common, ...part });
     validatePublishMedia(data);
     const assetSlug = normalizeSlug(data.assetSlug);
-    return { type: "skin_part", title: data.title, ...(assetSlug ? { assetSlug } : {}), descriptionMarkdown: data.descriptionMarkdown, shortDescription: data.shortDescription, media: mediaFromCommon(data), payload: { category: "human", ...prepareTarget(data, catalog) }, tags: splitList(data.tags) };
+    const requires = prepareRequires(part, catalog);
+    return { type: "skin_part", title: data.title, ...(assetSlug ? { assetSlug } : {}), descriptionMarkdown: data.descriptionMarkdown, shortDescription: data.shortDescription, media: mediaFromCommon(data), payload: { category: "human", ...prepareTarget(data, catalog), ...(requires ? { requires } : {}) }, tags: splitList(data.tags) };
   }
 
   const data = commonSchema.parse(common);
@@ -117,12 +120,23 @@ export function buildAsset(kind: AssetKind, common: CommonAssetForm, part: Varia
   return { type: "skin_set", title: data.title, ...(assetSlug ? { assetSlug } : {}), descriptionMarkdown: data.descriptionMarkdown, shortDescription: data.shortDescription, media: mediaFromCommon(data), payload: { category: "human", items: items.map((item) => prepareSetItem(item, catalog)) }, tags: splitList(data.tags) };
 }
 
-export function updatePayloadFromAssetForm(asset: unknown) {
-  const patch = { ...(asset as Record<string, unknown>) };
-  delete patch.type;
-  delete patch.assetSlug;
-  return patch;
+/** R18: validated `requires` for a skin part, or null when it works with any character. */
+export function prepareRequires(part: VariantTargetForm, catalog: VariantCatalog) {
+  const problems = requirementProblems(part.requires, catalog);
+  if (problems.length) throw new Error(problems[0]);
+  return cleanRequirements(part.requires);
 }
+
+/** Listing fields shared by every type, validated. */
+export function prepareListing(common: CommonAssetForm, assetType: string) {
+  const data = commonSchema.parse(common);
+  validatePublishMedia(data);
+  const assetSlug = normalizeSlug(data.assetSlug);
+  return { type: assetType, title: data.title, ...(assetSlug ? { assetSlug } : {}), descriptionMarkdown: data.descriptionMarkdown, shortDescription: data.shortDescription, media: mediaFromCommon(data), tags: splitList(data.tags) };
+}
+
+/** R12: `PATCH` carries metadata only; payload changes become a new version. */
+export const metadataPatchFromAsset = metadataPatchFrom;
 
 export function reviewDataSummary(kind: AssetKind, part: VariantTargetForm, items: VariantTargetForm[], shifter: ShifterSkinSetForm, skybox: SkyboxSkinSetForm, map: MapForm, customLogic: CustomLogicForm, addon: AddonForm) {
   if (kind === "skin_part") return `${skinTypeLabel(part.slot)}${part.variants.length ? ` - ${part.variants.length} model${part.variants.length === 1 ? "" : "s"}` : ""}${bootsLabel(part) ? ` - ${bootsLabel(part)}` : ""}`;
@@ -147,5 +161,5 @@ function uploadedFilePayload(file: NonNullable<MapForm["file"]>) {
 }
 
 function isCompleteUploadedFileReference(file: MapForm["file"]): file is NonNullable<MapForm["file"]> {
-  return Boolean(file?.uploadId && (file.key || file.objectKey) && file.filename && typeof file.sizeBytes === "number" && file.contentType);
+  return Boolean(file?.uploadId && file.filename && typeof file.sizeBytes === "number" && file.contentType);
 }

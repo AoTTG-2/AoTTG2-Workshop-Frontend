@@ -41,6 +41,8 @@ function previewPayload(kind: AssetKind, skinCategory: SkinCategory) {
   if (kind === "map") return { file: null, screenshots: [] };
   if (kind === "custom_logic") return { file: null };
   if (kind === "addon") return { file: null };
+  if (kind === "experience") return { file: null, dependencies: [] };
+  if (kind === "character_set") return { file: null };
   return { category: skinCategory };
 }
 

@@ -1,26 +1,6 @@
 import type { AddonForm, CustomLogicForm, MapForm } from "../types";
+import { uploadConfig } from "../uploadConfig";
 import { WorkshopFileUploadControl } from "./WorkshopFileUploadControl";
-
-const experienceUploadConfig = {
-  map: {
-    accept: ".txt,text/plain",
-    allowedExtensions: [".txt"],
-    heading: "Map File",
-    label: "Map File",
-  },
-  custom_logic: {
-    accept: ".cl,.txt,text/plain",
-    allowedExtensions: [".cl", ".txt"],
-    heading: "Custom Logic File",
-    label: "Custom Logic File",
-  },
-  addon: {
-    accept: ".addon,.cl,.txt,text/plain",
-    allowedExtensions: [".addon", ".cl", ".txt"],
-    heading: "Addon File",
-    label: "Addon File",
-  },
-} as const;
 
 export function MapDataFields({ map, onUploadBusyChange, setMap }: { map: MapForm; onUploadBusyChange: (busy: boolean) => void; setMap: (map: MapForm) => void }) {
   return <ExperienceFileField assetType="map" reference={map.file} onBusyChange={onUploadBusyChange} onReferenceChange={(file) => setMap({ file })} />;
@@ -40,15 +20,15 @@ function ExperienceFileField({
   onReferenceChange,
   reference,
 }: {
-  assetType: keyof typeof experienceUploadConfig;
+  assetType: "map" | "custom_logic" | "addon";
   onBusyChange: (busy: boolean) => void;
   onReferenceChange: (file: MapForm["file"]) => void;
   reference: MapForm["file"];
 }) {
-  const config = experienceUploadConfig[assetType];
+  const config = uploadConfig[assetType];
   return (
     <section className="grid gap-5 border-t border-border pt-6">
-      <h2 className="text-sm font-semibold uppercase text-muted-foreground">{config.heading}</h2>
+      <h2 className="text-sm font-semibold uppercase text-muted-foreground">{config.label} <span className="normal-case text-muted-foreground/70">(up to {config.limit})</span></h2>
       <WorkshopFileUploadControl
         accept={config.accept}
         allowedExtensions={config.allowedExtensions}

@@ -1,13 +1,9 @@
 import { clearTokens, getAccessToken } from "../../../auth/storage";
 import { refreshSession } from "../../../auth/api";
 import { WORKSHOP_API_BASE_URL, WORKSHOP_CONTENT_API_BASE_URL } from "../../config";
+import { apiErrorFromBody, type ApiError } from "./errors";
 
-export interface ApiError {
-  error?: string;
-  title?: string;
-  detail?: string;
-  errors?: Record<string, string[]>;
-}
+export { fallbackWorkshopError, isRateLimited, serviceDisabledCode, WorkshopApiError, type ApiError } from "./errors";
 
 export function authHeaders(accessToken?: string | null) {
   return accessToken ? { authorization: `Bearer ${accessToken}` } : undefined;
@@ -40,9 +36,7 @@ export async function workshopJsonFrom<T>(baseUrl: string, path: string, init: R
   }
 
   if (!response.ok) {
-    const data = await parseJson<ApiError>(response);
-    const validationMessage = Object.values(data.errors ?? {}).flat()[0];
-    throw new Error(data.error || data.detail || validationMessage || data.title || fallbackWorkshopError(response.status));
+    throw apiErrorFromBody(await parseJson<ApiError>(response), response.status);
   }
 
   return parseJson<T>(response);
@@ -67,10 +61,7 @@ export function jsonAuthInit(method: string, accessToken: string, body?: unknown
   };
 }
 
-export function fallbackWorkshopError(status: number) {
-  if (status === 400) return "Check the fields and try again.";
-  if (status === 404) return "This item is unavailable.";
-  if (status === 429) return "Slow down and try again in a moment.";
-  if (status >= 500) return "Workshop server error. Try again later.";
-  return "Workshop request failed.";
+/** GET with an optional Bearer token (public endpoints that personalise when signed in). */
+export function optionalAuthInit(accessToken?: string | null): RequestInit {
+  return { headers: authHeaders(accessToken) };
 }

@@ -1,12 +1,12 @@
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, SearchInput, Spinner } from "@aottg2/ui";
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, ConfirmDialog, SearchInput, Spinner } from "@aottg2/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Ban } from "lucide-react";
+import { Ban, EyeOff, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { getAccessToken } from "@/auth/storage";
 import { useAuth } from "@/auth/useAuth";
-import { canRestrictUsers } from "@/auth/workshopPermissions";
-import { getModerationUser, liftAuthAccountRestriction, restrictAuthAccount, type ModerationUser, type ModerationUserDetail } from "@/lib/api/workshop";
+import { canModerateAssets, canRestrictUsers } from "@/auth/workshopPermissions";
+import { getModerationUser, hideAllUserAssets, liftAuthAccountRestriction, restoreAllUserAssets, restrictAuthAccount, type ModerationUser, type ModerationUserDetail } from "@/lib/api/workshop";
 import { toast } from "@/lib/toast";
 import type { RestrictionKindDraft } from "../types";
 import { AccountRestrictionDialog, DetailRow, EmptyPanel, ListTitle, LoadingPanel, listItemClass } from "./Common";
@@ -16,7 +16,7 @@ export function UserQueueSearch({ value, onChange }: { value: string; onChange: 
   return (
     <Card>
       <CardContent className="p-3">
-        <SearchInput value={value} onChange={(event: { target: { value: string } }) => onChange(event.target.value)} onClear={() => onChange("")} placeholder="Search reported users" className="max-w-none" />
+        <SearchInput value={value} onChange={(event: { target: { value: string } }) => onChange(event.target.value)} onClear={() => onChange("")} placeholder="Search users (reported only when empty)" className="max-w-none" />
       </CardContent>
     </Card>
   );
@@ -50,6 +50,8 @@ export function UserDetail({ user, onDone }: { user: ModerationUser | null; onDo
   const [reason, setReason] = useState("");
   const [expiresAt, setExpiresAt] = useState(defaultExpiryLocal());
   const canRestrict = canRestrictUsers(permissionSource);
+  const canBulkModerate = canModerateAssets(permissionSource);
+  const [bulkAction, setBulkAction] = useState<"hide" | "restore" | null>(null);
   const detailQuery = useQuery({
     queryKey: ["workshop", "moderation", "users", user?.authAccountId, "detail"],
     queryFn: () => getModerationUser(token!, user!.authAccountId),
@@ -80,6 +82,23 @@ export function UserDetail({ user, onDone }: { user: ModerationUser | null; onDo
     onError: (error) => toast.error("Lift failed", { description: error instanceof Error ? error.message : "Try again." }),
   });
 
+  /** R9/R24: hide or restore every asset of this account (audited per asset by the Service). */
+  const bulk = useMutation({
+    mutationFn: async (action: "hide" | "restore") => {
+      if (!token || !user) throw new Error("Sign in again.");
+      return action === "hide" ? hideAllUserAssets(token, user.authAccountId) : restoreAllUserAssets(token, user.authAccountId);
+    },
+    onSuccess: (result, action) => {
+      const count = typeof result.affected === "number" ? `${result.affected} asset${result.affected === 1 ? "" : "s"}` : "All assets";
+      const skipped = typeof result.skipped === "number" && result.skipped > 0 ? ` ${result.skipped} skipped.` : "";
+      toast.success(action === "hide" ? "Assets hidden" : "Assets restored", { description: `${count} ${action === "hide" ? "hidden from the public" : "visible again"}.${skipped}` });
+      setBulkAction(null);
+      void detailQuery.refetch();
+      onDone();
+    },
+    onError: (error) => toast.error("Bulk action failed", { description: error instanceof Error ? error.message : "Try again." }),
+  });
+
   if (!user) return <EmptyPanel title="Select a user" text="Choose a reported account from the queue." />;
 
   return (
@@ -104,6 +123,12 @@ export function UserDetail({ user, onDone }: { user: ModerationUser | null; onDo
             <Button size="sm" variant="ghost" disabled={lift.isPending} onClick={() => lift.mutate()}>LIFT</Button>
           </div>
         ) : null}
+        {canBulkModerate ? (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="destructive" disabled={bulk.isPending || user.assetCount === 0} onClick={() => setBulkAction("hide")}><EyeOff className="h-4 w-4" />HIDE ALL ASSETS</Button>
+            <Button size="sm" variant="ghost" disabled={bulk.isPending || user.hiddenAssetCount === 0} onClick={() => setBulkAction("restore")}><RotateCcw className="h-4 w-4" />RESTORE ALL</Button>
+          </div>
+        ) : null}
         {detailQuery.isLoading ? <Spinner label="Loading user evidence" /> : detail ? <UserEvidence detail={detail} /> : null}
       </CardContent>
       <AccountRestrictionDialog
@@ -116,6 +141,15 @@ export function UserDetail({ user, onDone }: { user: ModerationUser | null; onDo
         onExpiresAt={setExpiresAt}
         onOpenChange={(open) => { if (!open) setDialogKind(null); }}
         onConfirm={() => restrict.mutate()}
+      />
+      <ConfirmDialog
+        open={bulkAction !== null}
+        onOpenChange={(open) => { if (!open && !bulk.isPending) setBulkAction(null); }}
+        title={bulkAction === "hide" ? `Hide all assets by ${user.displayName}?` : `Restore all assets by ${user.displayName}?`}
+        description={bulkAction === "hide" ? `All ${user.assetCount} visible assets are hidden from the public right away. You can restore them later.` : `All ${user.hiddenAssetCount} hidden assets become public again.`}
+        confirmLabel={bulkAction === "hide" ? "Hide all" : "Restore all"}
+        destructive={bulkAction === "hide"}
+        onConfirm={() => { if (bulkAction) bulk.mutate(bulkAction); }}
       />
     </Card>
   );

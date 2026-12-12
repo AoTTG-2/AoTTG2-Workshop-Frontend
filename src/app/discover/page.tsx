@@ -6,7 +6,7 @@ import { DiscoverView } from "./discover-view";
 
 export const metadata: Metadata = {
   title: "Discover | AoTTG2 Workshop",
-  description: "Discover featured, trending, and new AoTTG2 Workshop skins, maps, custom logic, and addons.",
+  description: "Discover featured, trending, and new AoTTG2 Workshop skins, characters, maps, modes, addons and experiences.",
   alternates: { canonical: "/discover" },
 };
 
@@ -19,13 +19,13 @@ export default async function DiscoverPage() {
     "@type": "CollectionPage",
     name: "AoTTG2 Workshop Discover",
     url: absoluteUrl("/discover"),
-    description: "Featured, trending, and new AoTTG2 Workshop skins, maps, custom logic, and addons.",
+    description: "Featured, trending, and new AoTTG2 Workshop skins, characters, maps, modes, addons and experiences.",
     hasPart: [
-      "Featured Experiences",
+      "Featured Gameplay",
       "Featured Skins",
-      "Trending Experiences",
+      "Trending Gameplay",
       "Trending Skins",
-      "New Experiences",
+      "New Gameplay",
       "New Skins",
     ],
   };

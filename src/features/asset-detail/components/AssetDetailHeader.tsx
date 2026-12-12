@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { Copy, Download, Eye, Flag, Link as LinkIcon, MessageCircle, MoreHorizontal, Pencil, Star, ThumbsUp, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkshopAsset } from "@/lib/api/workshop";
+import { assetVersion } from "@/lib/workshop/experience";
 import { formatCount } from "../format";
 import { motionAnimate, motionInitial, motionTransition, reactionBurst, reactionTap, reactionTransition } from "../motion";
 
@@ -10,6 +11,9 @@ export function AssetDetailHeader({
   asset,
   canDeleteAsset,
   canEditAsset,
+  extraActions,
+  importBusy = false,
+  importLabel = "Import Asset",
   favoriteBurst,
   favorited,
   isOwnAsset,
@@ -30,6 +34,10 @@ export function AssetDetailHeader({
   asset: WorkshopAsset;
   canDeleteAsset: boolean;
   canEditAsset: boolean;
+  /** Subscribe toggle, Publish Update and similar buttons (R23). */
+  extraActions?: ReactNode;
+  importBusy?: boolean;
+  importLabel?: string;
   favoriteBurst: boolean;
   favorited: boolean;
   isOwnAsset: boolean;
@@ -51,7 +59,10 @@ export function AssetDetailHeader({
     <motion.header className="relative z-30 mt-5 border-b border-border pb-5" initial={motionInitial(reduceMotion, 8)} animate={motionAnimate} transition={motionTransition(0.03)}>
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
-          <h1 className="font-primary text-balance text-4xl font-semibold uppercase leading-none tracking-tight">{asset.title}</h1>
+          <h1 className="font-primary text-balance text-4xl font-semibold uppercase leading-none tracking-tight">
+            {asset.title}
+            {assetVersion(asset) !== null ? <span className="ml-3 align-middle font-sans text-sm font-semibold normal-case text-muted-foreground">v{assetVersion(asset)}{asset.latestVersionLabel ? ` · ${asset.latestVersionLabel}` : ""}</span> : null}
+          </h1>
           {asset.shortDescription ? <p className="mt-3 line-clamp-1 max-w-2xl text-base text-foreground">{asset.shortDescription}</p> : null}
           <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-semibold uppercase text-muted-foreground">
             <EngagementStat icon={<Download className="h-4 w-4" />} label="download" value={asset.engagement?.downloadCount ?? 0} />
@@ -62,10 +73,11 @@ export function AssetDetailHeader({
         </div>
         <TooltipProvider delayDuration={0} skipDelayDuration={0}>
           <div className="flex flex-wrap items-start gap-2 md:justify-end">
-            <Button type="button" onClick={onImport}>
+            <Button type="button" disabled={importBusy} onClick={onImport}>
               <Download className="h-4 w-4" aria-hidden="true" />
-              Import Asset
+              {importBusy ? "Preparing..." : importLabel}
             </Button>
+            {extraActions}
             <Tooltip>
               <TooltipTrigger asChild>
                 <motion.button type="button" className={"workshop-control-free workshop-reaction-button group ml-3 inline-flex items-center gap-2 px-2 py-1 text-lg font-semibold hover:text-primary hover:drop-shadow-[0_0_8px_currentColor] " + (liked ? "text-primary drop-shadow-[0_0_8px_currentColor]" : "text-muted-foreground")} aria-label={liked ? "Remove Thanks" : "Send Thanks"} whileTap={reactionTap(reduceMotion)} animate={reactionBurst(likeBurst, reduceMotion)} transition={reactionTransition} onClick={onToggleLike} onAnimationComplete={onLikeAnimationComplete}>

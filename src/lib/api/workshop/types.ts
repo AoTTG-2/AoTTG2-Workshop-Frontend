@@ -27,7 +27,9 @@ export type WorkshopAssetType =
   | "full_preset"
   | "map"
   | "custom_logic"
-  | "addon";
+  | "addon"
+  | "experience"
+  | "character_set";
 
 export interface WorkshopMedia {
   kind: "thumbnail" | "gallery" | string;
@@ -45,7 +47,21 @@ export interface SkinPartPayload {
   boots?: boolean | null;
   mirror?: boolean | null;
   hookTilings?: HookTilings | null;
+  requires?: SkinPartRequirements | null;
 }
+
+/** R18: which character parts a skin part needs. `sex` follows the game's HumanSex enum (0 male, 1 female). */
+export interface SkinPartRequirements {
+  sex?: number | null;
+  costume?: number | null;
+  bodyType?: CostumeBodyType | null;
+  hair?: string | null;
+  hat?: string | null;
+  head?: string | null;
+  back?: string | null;
+}
+
+export type CostumeBodyType = "UniformA" | "UniformB" | "CasualA" | "CasualB";
 
 export interface SkinSetItem {
   slot?: string;
@@ -132,6 +148,73 @@ export interface AddonPayload {
   files?: AddonFile[];
 }
 
+export type ExperienceDependencyRole = "map" | "mode" | "addon";
+
+/** R10: what the client sends. */
+export interface ExperienceDependency {
+  assetId: string;
+  role: ExperienceDependencyRole;
+  pinnedVersion?: number | null;
+}
+
+/** R11: what the Service returns for each dependency of an experience. */
+export interface ResolvedExperienceDependency extends ExperienceDependency {
+  title?: string | null;
+  creatorName?: string | null;
+  assetSlug?: string | null;
+  publicId?: string | null;
+  type?: string | null;
+  version?: number | null;
+  status?: string | null;
+  visible?: boolean | null;
+}
+
+export interface ExperiencePayload {
+  file?: UploadedFileReference | null;
+  dependencies?: ExperienceDependency[];
+}
+
+export interface CharacterSkinSlot {
+  slot: string;
+  skinAssetId: string;
+}
+
+/** R17: the HumanCustomSet JSON lives in the uploaded file; `skins` links skin_part assets to slots. */
+export interface CharacterSetPayload {
+  file?: UploadedFileReference | null;
+  skins?: CharacterSkinSlot[];
+}
+
+export type Color255 = [number, number, number, number];
+
+/** The game's HumanCustomSet JSON (Aottg2-Unity Settings/InGame/HumanCustomSet.cs). */
+export interface HumanCustomSet {
+  Name?: string;
+  Preset?: boolean;
+  UniqueId?: string;
+  Sex: number;
+  Eye: number;
+  Face: string;
+  Glass: string;
+  Hair: string;
+  Costume: number;
+  Boots: number;
+  Cape: number;
+  HoodUp: boolean;
+  Logo: number;
+  Hat: string;
+  Head: string;
+  Back: string;
+  SkinColor: Color255;
+  HairColor: Color255;
+  ShirtColor: Color255;
+  StrapsColor: Color255;
+  PantsColor: Color255;
+  JacketColor: Color255;
+  BootsColor: Color255;
+  [skinSlot: `Skin${string}`]: string | number | Color255 | undefined;
+}
+
 export interface WorkshopAsset {
   id: string;
   publicId: string;
@@ -143,7 +226,7 @@ export interface WorkshopAsset {
   descriptionMarkdown?: string | null;
   shortDescription?: string | null;
   media: WorkshopMedia[];
-  payload: SkinPartPayload | SkinSetPayload | ShifterSkinSetPayload | SkyboxSkinSetPayload | CustomLogicPayload | MapPayload | AddonPayload | Record<string, unknown>;
+  payload: SkinPartPayload | SkinSetPayload | ShifterSkinSetPayload | SkyboxSkinSetPayload | CustomLogicPayload | MapPayload | AddonPayload | ExperiencePayload | CharacterSetPayload | Record<string, unknown>;
   tags: string[];
   ownerAuthAccountId: string;
   authorDisplayName: string;
@@ -154,6 +237,60 @@ export interface WorkshopAsset {
   engagement?: AssetEngagement;
   viewerEngagement?: ViewerEngagement | null;
   officialUseContactAllowed?: boolean;
+  /** Service field for the current version (R14). `latestVersion` is the older name. */
+  version?: number | null;
+  latestVersion?: number | null;
+  latestVersionLabel?: string | null;
+  viewerSubscription?: ViewerSubscription | null;
+  /** Experiences only: the Service's resolved dependency list. */
+  dependencies?: ResolvedExperienceDependency[] | null;
+  resolvedDependencies?: ResolvedExperienceDependency[] | null;
+}
+
+export interface ViewerSubscription {
+  subscribed: boolean;
+  lastSeenVersion?: number | null;
+}
+
+export interface WorkshopAssetVersion {
+  version: number;
+  label?: string | null;
+  changelog: string;
+  createdAt: string;
+}
+
+export interface PublishAssetVersionRequest {
+  payload: unknown;
+  changelog: string;
+  label?: string | null;
+}
+
+export interface WorkshopSubscription {
+  asset: WorkshopAsset;
+  latestVersion: number;
+  lastSeenVersion?: number | null;
+  hasUpdate: boolean;
+}
+
+export interface SubscriptionListResponse {
+  total: number;
+  page: number;
+  pageSize: number;
+  subscriptions: WorkshopSubscription[];
+}
+
+/** R8 public status. */
+export interface WorkshopStatus {
+  uploadsEnabled: boolean;
+  publishingEnabled: boolean;
+  disabledAssetTypes: string[];
+  message?: string | null;
+}
+
+/** R6/R8 moderator settings. */
+export interface WorkshopRuntimeSettings extends WorkshopStatus {
+  updatedByAccountId?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface AssetEngagement {
@@ -178,6 +315,8 @@ export interface EngagementWriteResponse {
 export interface AssetListQuery {
   q?: string;
   type?: string;
+  /** R11: server-side section filter, sent as `types=a,b,c`. */
+  types?: readonly string[];
   tag?: string;
   category?: string;
   slot?: string;
@@ -330,4 +469,8 @@ export interface VariantCatalog {
   humanCompatibilityVariants?: Record<string, WorkshopVariantOption[]>;
   textureUrlAllowlist?: string[];
   textureFileExtensions?: string[];
+  /** R16: costume index → body type, per sex. */
+  costumeBodyTypes?: { male?: string[]; female?: string[] } | null;
+  /** R16: Eye, Face, Glass, Back, Head, Hat counts. */
+  humanPartCounts?: Record<string, number> | null;
 }

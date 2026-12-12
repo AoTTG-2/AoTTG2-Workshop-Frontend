@@ -4,7 +4,9 @@ import type {
   DashboardCommentListResponse,
   DashboardResponse,
   NotificationListResponse,
+  SubscriptionListResponse,
 } from "./types";
+import { normalizeSubscriptions } from "./normalize";
 
 export async function getCreatorDashboard(accessToken: string): Promise<DashboardResponse> {
   return workshopJson<DashboardResponse>("/dashboard", { headers: { authorization: `Bearer ${accessToken}` } });
@@ -35,4 +37,11 @@ export async function getFeaturedAssets(accessToken: string): Promise<AssetListR
 
 export async function setFeaturedAssets(accessToken: string, assetIds: string[]): Promise<AssetListResponse> {
   return workshopJson<AssetListResponse>("/me/featured-assets", jsonAuthInit("PUT", accessToken, { assetIds }));
+}
+
+/** R14: assets the user follows for updates. */
+export async function listSubscriptions(accessToken: string, page = 1, pageSize = 24): Promise<SubscriptionListResponse> {
+  const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+  const data = await workshopJson<Partial<SubscriptionListResponse>>(`/me/subscriptions?${params.toString()}`, { headers: { authorization: `Bearer ${accessToken}` } });
+  return normalizeSubscriptions(data, page, pageSize);
 }

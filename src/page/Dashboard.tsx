@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Card, CardContent, CardHeader, CardTitle, CommentBox, Sidebar, SidebarHeader, SidebarItem, SidebarSection, Spinner, StatCard, renderCommentMarkdown } from "@aottg2/ui";
-import { Bell, Eye, FolderOpen, MessageCircle, ThumbsUp, Download, Star } from "lucide-react";
+import { Bell, BellRing, Eye, FolderOpen, MessageCircle, ThumbsUp, Download, Star } from "lucide-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
@@ -18,22 +18,28 @@ import {
   listDashboardComments,
   listFavoriteAssets,
   listNotifications,
+  listSubscriptions,
+  setAssetSubscription,
   markAllNotificationsRead,
   markNotificationRead,
   replyToAssetComment,
   type DashboardComment,
   type WorkshopAsset,
   type WorkshopNotification,
+  type WorkshopSubscription,
 } from "../lib/api/workshop";
 import { toast } from "../lib/toast";
+import { notificationLabel, notificationTitle, parseNotificationMetadata, versionText } from "../lib/workshop/notifications";
+import { assetTypeLabel } from "../lib/workshop/taxonomy";
 
-type DashboardTab = "overview" | "assets" | "favorites" | "comments" | "notifications";
+type DashboardTab = "overview" | "assets" | "favorites" | "updates" | "comments" | "notifications";
 const dashboardPageSize = 24;
 
 const tabs: { id: DashboardTab; label: string; icon: ReactNode }[] = [
   { id: "overview", label: "Overview", icon: <Eye className="h-4 w-4" /> },
   { id: "assets", label: "Assets", icon: <FolderOpen className="h-4 w-4" /> },
   { id: "favorites", label: "Favorites", icon: <Star className="h-4 w-4" /> },
+  { id: "updates", label: "Updates", icon: <BellRing className="h-4 w-4" /> },
   { id: "comments", label: "Comments", icon: <MessageCircle className="h-4 w-4" /> },
   { id: "notifications", label: "Notifications", icon: <Bell className="h-4 w-4" /> },
 ];
@@ -81,6 +87,7 @@ export function DashboardShell() {
               {tab === "overview" ? <OverviewPanel data={dashboardQuery.data} onTab={setTab} /> : null}
               {tab === "assets" ? <AssetsPanel /> : null}
               {tab === "favorites" ? <FavoritesPanel /> : null}
+              {tab === "updates" ? <UpdatesPanel /> : null}
               {tab === "comments" ? <CommentsPanel /> : null}
               {tab === "notifications" ? <NotificationsPanel /> : null}
             </>
@@ -145,6 +152,66 @@ function FavoritesPanel() {
       <AssetGrid assets={favoritesQuery.data?.assets ?? []} empty="No favorites yet." onOpen={(asset) => router.push(assetPath(asset))} />
       <Pagination className="mt-4" page={page} total={favoritesQuery.data?.total ?? 0} pageSize={dashboardPageSize} onPage={setPage} />
     </>
+  );
+}
+
+/** R23: assets the user follows (from `/me/subscriptions`), with new versions first. */
+function UpdatesPanel() {
+  const token = getAccessToken();
+  const [page, setPage] = useState(1);
+  const subscriptionsQuery = useQuery({
+    queryKey: ["workshop", "subscriptions", page],
+    queryFn: () => listSubscriptions(token!, page, dashboardPageSize),
+    enabled: Boolean(token),
+  });
+
+  if (subscriptionsQuery.isLoading) return <LoadingPanel />;
+  if (subscriptionsQuery.isError) return <EmptyPanel title="Updates unavailable" text="Could not load the assets you follow." />;
+  const subscriptions = [...(subscriptionsQuery.data?.subscriptions ?? [])].sort((left, right) => Number(right.hasUpdate) - Number(left.hasUpdate));
+  return (
+    <DashboardSection title="Updates">
+      <p className="text-sm text-muted-foreground">Assets you downloaded or follow. You get a notification when one publishes a new version.</p>
+      {subscriptions.length === 0 ? (
+        <div className="border border-border bg-card/40 p-4 text-sm text-muted-foreground">You are not following any assets yet. Downloading an asset follows it automatically.</div>
+      ) : (
+        <div className="grid gap-3">
+          {subscriptions.map((subscription) => <SubscriptionRow key={subscription.asset.id} subscription={subscription} />)}
+        </div>
+      )}
+      <Pagination className="mt-4" page={page} total={subscriptionsQuery.data?.total ?? 0} pageSize={dashboardPageSize} onPage={setPage} />
+    </DashboardSection>
+  );
+}
+
+function SubscriptionRow({ subscription }: { subscription: WorkshopSubscription }) {
+  const router = useRouter();
+  const token = getAccessToken();
+  const { asset } = subscription;
+  const unfollow = useMutation({
+    mutationFn: () => setAssetSubscription(token!, asset.publicId || asset.id, false),
+    onSuccess: async () => {
+      toast.success("Stopped following " + asset.title, { description: "You won't get update notifications for it." });
+      await queryClient.invalidateQueries({ queryKey: ["workshop", "subscriptions"] });
+    },
+    onError: (error) => toast.error("Could not unfollow", { description: error instanceof Error ? error.message : "Try again." }),
+  });
+  const seen = typeof subscription.lastSeenVersion === "number" ? `You have v${subscription.lastSeenVersion}` : "Not downloaded yet";
+
+  return (
+    <div className="grid gap-2 border border-border bg-card/50 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          {subscription.hasUpdate ? <span className="border border-primary/60 bg-primary/15 px-2 py-0.5 font-primary text-xs font-semibold uppercase text-primary">Update available</span> : null}
+          <span className="text-xs font-semibold uppercase text-muted-foreground">{assetTypeLabel(asset.type)}</span>
+        </div>
+        <div className="mt-1 truncate font-primary text-base font-semibold uppercase">{asset.title}</div>
+        <div className="text-sm text-muted-foreground">Latest {versionText(subscription.latestVersion, asset.latestVersionLabel)} · {seen}</div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant={subscription.hasUpdate ? "default" : "secondary"} onClick={() => router.push(assetPath(asset))}>{subscription.hasUpdate ? "Get Update" : "Open"}</Button>
+        <Button size="sm" variant="ghost" disabled={unfollow.isPending} onClick={() => unfollow.mutate()}>Unfollow</Button>
+      </div>
+    </div>
   );
 }
 
@@ -266,10 +333,8 @@ function NotificationRow({ notification, compact }: { notification: WorkshopNoti
     mutationFn: () => markNotificationRead(token!, notification.id),
     onSuccess: invalidateDashboard,
   });
-  const meta = parseMetadata(notification.metadataJson);
-  const title = notification.type === "creator_followed"
-    ? `${meta.displayName ?? "Someone"} followed you`
-    : notification.assetTitle || meta.assetTitle || "Workshop update";
+  const meta = parseNotificationMetadata(notification.metadataJson);
+  const title = notificationTitle(notification);
 
   return (
     <div className={`grid gap-2 border border-border bg-card/50 p-4 ${notification.readAt ? "opacity-70" : ""}`}>
@@ -285,7 +350,7 @@ function NotificationRow({ notification, compact }: { notification: WorkshopNoti
       <div className={`text-sm text-muted-foreground ${compact ? "line-clamp-2" : ""}`}>{title}</div>
       {meta.commentPreview ? <div className="text-sm text-foreground">{meta.commentPreview}</div> : null}
       <div className="flex flex-wrap gap-2">
-        {notification.creatorName && notification.assetSlug ? <Button size="sm" variant="secondary" onClick={() => router.push(`/${notification.creatorName}/${notification.assetSlug}`)}>Open Asset</Button> : null}
+        {notification.creatorName && notification.assetSlug ? <Button size="sm" variant="secondary" onClick={() => router.push(`/${notification.creatorName}/${notification.assetSlug}`)}>{notification.type === "asset_updated" ? "Get Update" : "Open Asset"}</Button> : null}
         {!notification.readAt ? <Button size="sm" variant="ghost" disabled={read.isPending} onClick={() => read.mutate()}>Mark Read</Button> : null}
       </div>
     </div>
@@ -343,18 +408,6 @@ async function invalidateDashboard() {
     queryClient.invalidateQueries({ queryKey: ["workshop", "dashboard-comments"] }),
     queryClient.invalidateQueries({ queryKey: ["workshop", "notifications"] }),
   ]);
-}
-
-function parseMetadata(value: string) {
-  try {
-    return JSON.parse(value) as { assetTitle?: string; commentPreview?: string; displayName?: string };
-  } catch {
-    return {};
-  }
-}
-
-function notificationLabel(type: string) {
-  return type.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function formatCount(value: number) {

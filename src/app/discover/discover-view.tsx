@@ -28,7 +28,7 @@ export function DiscoverView({ data }: { data: DiscoverData }) {
       <motion.header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5" initial={motionInitial(reduceMotion, 8)} animate={motionAnimate} transition={motionTransition(0)}>
         <div className="min-w-0">
           <h1 className="font-primary text-balance text-3xl font-semibold uppercase leading-none tracking-tight">Discover</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Featured and trending skins, maps, custom logic, and addons.</p>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Featured and trending skins, characters, maps, modes, addons and experiences.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="secondary">
@@ -42,15 +42,15 @@ export function DiscoverView({ data }: { data: DiscoverData }) {
 
       <div className="grid gap-8 xl:grid-cols-2">
         <DiscoverRailSection
-          title="Featured Experiences"
-          description="Popular maps, custom logic, and addons."
-          viewAllHref="/experiences?sort=popular"
-          section={data.featuredExperiences}
+          title="Featured Gameplay"
+          description="Popular maps, modes, addons and experiences."
+          viewAllHref="/maps?sort=popular"
+          section={data.featuredGameplay}
           renderAsset={renderAsset}
         />
         <DiscoverRailSection
           title="Featured Skins"
-          description="Popular skin uploads and sets."
+          description="Popular skins, sets and characters."
           viewAllHref="/skins?sort=popular"
           section={data.featuredSkins}
           renderAsset={renderAsset}
@@ -58,10 +58,10 @@ export function DiscoverView({ data }: { data: DiscoverData }) {
       </div>
 
       <DiscoverGridSection
-        title="Trending Experiences"
-        description="Maps, custom logic, and addons getting recent activity."
-        viewAllHref="/experiences?sort=trending"
-        section={data.trendingExperiences}
+        title="Trending Gameplay"
+        description="Maps, modes, addons and experiences getting recent activity."
+        viewAllHref="/maps?sort=trending"
+        section={data.trendingGameplay}
         renderAsset={renderAsset}
       />
 
@@ -75,10 +75,10 @@ export function DiscoverView({ data }: { data: DiscoverData }) {
 
       <div className="grid gap-8 xl:grid-cols-2">
         <DiscoverRailSection
-          title="New Experiences"
-          description="Latest maps, custom logic, and addons."
-          viewAllHref="/experiences?sort=newest"
-          section={data.newExperiences}
+          title="New Gameplay"
+          description="Latest maps, modes, addons and experiences."
+          viewAllHref="/maps?sort=newest"
+          section={data.newGameplay}
           renderAsset={renderAsset}
         />
         <DiscoverRailSection

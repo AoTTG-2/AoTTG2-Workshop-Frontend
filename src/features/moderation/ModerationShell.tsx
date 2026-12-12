@@ -2,7 +2,7 @@
 
 import { Sidebar, SidebarHeader, SidebarItem, SidebarSection } from "@aottg2/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Archive, EyeOff, FileText, MessageCircle, Trash2, UserRound } from "lucide-react";
+import { Archive, EyeOff, FileText, MessageCircle, Power, Trash2, UserRound } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { getAccessToken } from "@/auth/storage";
 import { useAuth } from "@/auth/useAuth";
@@ -19,6 +19,7 @@ import { EmptyPanel, LoadingPanel, NotificationDot } from "./components/Common";
 import { ReportDetail } from "./components/ReportDetail";
 import { ReportList } from "./components/ReportList";
 import { UserDetail, UserList, UserQueueSearch } from "./components/UserModeration";
+import { WorkshopSettingsPanel } from "./components/WorkshopSettingsPanel";
 import { invalidateModeration } from "./utils";
 
 export function ModerationShell() {
@@ -58,7 +59,7 @@ export function ModerationShell() {
   });
   const usersQuery = useQuery({
     queryKey: ["workshop", "moderation", "users", userSearch, page],
-    queryFn: () => listModerationUsers(token!, userSearch, true, page, pageSize),
+    queryFn: () => listModerationUsers(token!, userSearch, !userSearch.trim(), page, pageSize),
     enabled: Boolean(token && canReadUsers && view === "users"),
   });
   const commentsQuery = useQuery({
@@ -91,7 +92,7 @@ export function ModerationShell() {
   }, [canAccess, canReadAssets, canReadAudits, canReadComments, canReadReports, canReadUsers, view]);
 
   useEffect(() => {
-    const first = view === "reports" ? reports[0]?.id : view === "users" ? users[0]?.authAccountId : view === "comments-hidden" ? comments[0]?.id : view === "audits" ? null : assets[0]?.id;
+    const first = view === "reports" ? reports[0]?.id : view === "users" ? users[0]?.authAccountId : view === "comments-hidden" ? comments[0]?.id : view === "audits" || view === "settings" ? null : assets[0]?.id;
     if (!selectedId && first) setSelectedId(first);
   }, [assets, comments, reports, selectedId, users, view]);
 
@@ -109,7 +110,7 @@ export function ModerationShell() {
 
   function showInventory(nextView: View) {
     if (nextView === "users" && !canReadUsers) return;
-    if ((nextView === "assets-hidden" || nextView === "assets-deleted") && !canReadAssets) return;
+    if ((nextView === "assets-hidden" || nextView === "assets-deleted" || nextView === "settings") && !canReadAssets) return;
     if (nextView === "comments-hidden" && !canReadComments) return;
     if (nextView === "audits" && !canReadAudits) return;
     setView(nextView);
@@ -155,12 +156,15 @@ export function ModerationShell() {
             {canReadAssets ? <SidebarItem active={view === "assets-hidden"} icon={<EyeOff className="h-4 w-4" />} onClick={() => showInventory("assets-hidden")}>Hidden Assets</SidebarItem> : null}
             {canReadAssets ? <SidebarItem active={view === "assets-deleted"} icon={<Trash2 className="h-4 w-4" />} onClick={() => showInventory("assets-deleted")}>Deleted Assets</SidebarItem> : null}
             {canReadComments ? <SidebarItem active={view === "comments-hidden"} icon={<MessageCircle className="h-4 w-4" />} onClick={() => showInventory("comments-hidden")}>Hidden Comments</SidebarItem> : null}
+            {canReadAssets ? <SidebarItem active={view === "settings"} icon={<Power className="h-4 w-4" />} onClick={() => showInventory("settings")}>Workshop Settings</SidebarItem> : null}
             {canReadAudits ? <SidebarItem active={view === "audits"} icon={<FileText className="h-4 w-4" />} onClick={() => showInventory("audits")}>Audit Logs</SidebarItem> : null}
           </SidebarSection>
         </Sidebar>
 
-        <section className={"grid min-w-0 gap-4 px-4 py-6 lg:ml-64 lg:px-8 " + (view === "audits" ? "" : "lg:grid-cols-[minmax(280px,420px)_minmax(0,1fr)]")}>
-          {view === "audits" ? (
+        <section className={"grid min-w-0 gap-4 px-4 py-6 lg:ml-64 lg:px-8 " + (view === "audits" || view === "settings" ? "" : "lg:grid-cols-[minmax(280px,420px)_minmax(0,1fr)]")}>
+          {view === "settings" ? (
+            <WorkshopSettingsPanel />
+          ) : view === "audits" ? (
             <AuditLogView
               events={auditEvents}
               error={auditsQuery.isError}

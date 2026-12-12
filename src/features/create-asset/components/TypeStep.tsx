@@ -1,4 +1,4 @@
-import { FileArchive, Image as ImageIcon, Code2, Map, Sparkles, UserRound, Zap } from "lucide-react";
+import { Boxes, FileArchive, Image as ImageIcon, Code2, Map, Sparkles, UserRound, Zap } from "lucide-react";
 import { SideCard } from "@/components/SideCard";
 import { legacyGroupedSlots, shifterTargets } from "../constants";
 import { skinTypeIcon, skinTypeLabel, targetSlotPatch } from "../catalog";
@@ -10,11 +10,13 @@ export function TypeStep({ humanPartChoices, kind, part, setKind, setPart, setSh
 
   return (
     <section className="grid gap-6 border-t border-border pt-6">
-      <SideCard title="Category" variant="secondary" contentClassName="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <SideCard title="Category" variant="secondary" contentClassName="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <TypeChoice active={skinActive} icon={<Sparkles className="h-5 w-5" aria-hidden="true" />} title="Skins" body="Human, Shifter, and Skybox texture assets." onClick={() => selectSkinCategory(skinCategory)} />
         <TypeChoice active={kind === "map"} icon={<Map className="h-5 w-5" aria-hidden="true" />} title="Maps" body="Playable map file." onClick={() => setKind("map")} />
-        <TypeChoice active={kind === "custom_logic"} icon={<Code2 className="h-5 w-5" aria-hidden="true" />} title="Custom Logic" body="One custom logic file." onClick={() => setKind("custom_logic")} />
+        <TypeChoice active={kind === "custom_logic"} icon={<Code2 className="h-5 w-5" aria-hidden="true" />} title="Modes" body="One custom logic (.cl) file." onClick={() => setKind("custom_logic")} />
         <TypeChoice active={kind === "addon"} icon={<FileArchive className="h-5 w-5" aria-hidden="true" />} title="Addons" body="One addon file." onClick={() => setKind("addon")} />
+        <TypeChoice active={kind === "experience"} icon={<Boxes className="h-5 w-5" aria-hidden="true" />} title="Experience" body="Bundle a map, a mode and addons with an experience JSON." onClick={() => setKind("experience")} />
+        <TypeChoice active={kind === "character_set"} icon={<UserRound className="h-5 w-5" aria-hidden="true" />} title="Character" body="A game-ready character: upload its JSON or build one." onClick={() => setKind("character_set")} />
       </SideCard>
       {skinActive ? (
         <SideCard title="Skin Category" variant="secondary" contentClassName="grid auto-rows-fr gap-4 sm:grid-cols-3">

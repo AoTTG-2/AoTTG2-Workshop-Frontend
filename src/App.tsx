@@ -1,8 +1,8 @@
 "use client";
 
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label } from "@aottg2/ui";
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Input, Label } from "@aottg2/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Gauge, LogIn, LogOut, ShieldAlert, UserCircle } from "lucide-react";
+import { ChevronDown, Gauge, LogIn, LogOut, ShieldAlert, UserCircle } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -14,6 +14,8 @@ import { canAccessWorkshopModeration, canResolveReports } from "./auth/workshopP
 import { listModerationReports, listNotifications, setCreatorName } from "./lib/api/workshop";
 import { LEGAL_FOOTER_LINKS } from "./lib/legal";
 import { toast } from "./lib/toast";
+import { NAV_SECTIONS } from "./lib/workshop/taxonomy";
+import { WorkshopStatusBanner } from "./components/WorkshopStatusBanner";
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -55,7 +57,10 @@ export function AppShell({ children }: AppShellProps) {
     <div className="min-h-screen bg-background text-foreground">
       <TopBar />
       <ScrollToTop />
-      <div className="route-shell min-h-screen bg-background pt-14 lg:pt-16">{children}</div>
+      <div className="route-shell min-h-screen bg-background pt-14 lg:pt-16">
+        <WorkshopStatusBanner />
+        {children}
+      </div>
       <WorkshopFooter />
     </div>
   );
@@ -97,8 +102,7 @@ function TopBar() {
   const [creatorNameBusy, setCreatorNameBusy] = useState(false);
   const accountLabel = isLoading ? "ACCOUNT" : isAuthenticated ? profile?.displayName ?? "ACCOUNT" : "LOGIN";
   const discoverActive = pathname === "/discover" || pathname === "/";
-  const skinsActive = pathname === "/skins";
-  const experiencesActive = pathname === "/experiences";
+  const activeSection = NAV_SECTIONS.find((section) => pathname === section.href) ?? null;
   const creatorsActive = pathname === "/creators";
   const moderationActive = pathname === "/moderation";
   const accountActive = pathname === "/dashboard" || pathname === "/login";
@@ -202,12 +206,22 @@ function TopBar() {
           <button type="button" className={`workshop-control-free transition-colors duration-150 ease-out hover:text-primary ${discoverActive ? "text-primary" : ""}`} onClick={() => go("/discover")}>
             DISCOVER
           </button>
-          <button type="button" className={`workshop-control-free transition-colors duration-150 ease-out hover:text-primary ${skinsActive ? "text-primary" : ""}`} onClick={() => go("/skins")}>
-            SKINS
-          </button>
-          <button type="button" className={`workshop-control-free transition-colors duration-150 ease-out hover:text-primary ${experiencesActive ? "text-primary" : ""}`} onClick={() => go("/experiences")}>
-            EXPERIENCES
-          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className={`workshop-control-free inline-flex items-center gap-1 transition-colors duration-150 ease-out hover:text-primary ${activeSection ? "text-primary" : ""}`}>
+                {activeSection ? activeSection.label.toUpperCase() : "BROWSE"}
+                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="z-[1100] min-w-52">
+              {NAV_SECTIONS.map((section) => (
+                <DropdownMenuItem key={section.key} className={`gap-2 ${activeSection?.key === section.key ? "text-primary" : ""}`} onSelect={() => go(section.href)}>
+                  <section.icon className="h-4 w-4" aria-hidden="true" />
+                  {section.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <button type="button" className={`workshop-control-free transition-colors duration-150 ease-out hover:text-primary ${creatorsActive ? "text-primary" : ""}`} onClick={() => go("/creators")}>
             CREATORS
           </button>
@@ -240,8 +254,9 @@ function TopBar() {
       {mobileOpen ? (
         <nav id="mobile-navigation" className="grid bg-background font-primary text-foreground shadow-[0_18px_30px_rgb(0_0_0_/_0.24)] md:hidden" aria-label="Mobile navigation">
           <MobileNavButton active={discoverActive} onClick={() => go("/discover")}>Discover</MobileNavButton>
-          <MobileNavButton active={skinsActive} onClick={() => go("/skins")}>Skins</MobileNavButton>
-          <MobileNavButton active={experiencesActive} onClick={() => go("/experiences")}>Experiences</MobileNavButton>
+          {NAV_SECTIONS.map((section) => (
+            <MobileNavButton key={section.key} active={activeSection?.key === section.key} onClick={() => go(section.href)}>{section.label}</MobileNavButton>
+          ))}
           <MobileNavButton active={creatorsActive} onClick={() => go("/creators")}>Creators</MobileNavButton>
           {canAccessModeration ? <MobileNavButton active={moderationActive} showDot={hasOpenReports} onClick={() => go("/moderation")}>Moderation</MobileNavButton> : null}
           {!isLoading && isAuthenticated ? <MobileNavButton onClick={goProfileOrLogin}>Profile</MobileNavButton> : null}

@@ -1,6 +1,9 @@
 import { WORKSHOP_CONTENT_API_BASE_URL } from "../../config";
-import { authHeaders, jsonAuthInit, parseJson, workshopApiJson, workshopJson, type ApiError } from "./http";
-import type { AssetListQuery, AssetListResponse, WorkshopAsset } from "./types";
+import { buildAssetListParams } from "../../workshop/sections";
+import { apiErrorFromBody } from "./errors";
+import { authHeaders, jsonAuthInit, optionalAuthInit, parseJson, workshopApiJson, workshopJson, type ApiError } from "./http";
+import type { AssetListQuery, AssetListResponse, HumanCustomSet, PublishAssetVersionRequest, WorkshopAsset, WorkshopAssetVersion } from "./types";
+import { normalizeAssetList, normalizeVersions } from "./normalize";
 
 export function assetPath(asset: Pick<WorkshopAsset, "creatorName" | "assetSlug" | "publicId">) {
   return asset.creatorName && asset.assetSlug
@@ -9,18 +12,7 @@ export function assetPath(asset: Pick<WorkshopAsset, "creatorName" | "assetSlug"
 }
 
 export async function listAssets(query: AssetListQuery = {}, accessToken?: string | null): Promise<AssetListResponse> {
-  const params = new URLSearchParams();
-  if (query.q?.trim()) params.set("q", query.q.trim());
-  if (query.type) params.set("type", query.type);
-  if (query.tag?.trim()) params.set("tag", query.tag.trim());
-  if (query.category?.trim()) params.set("category", query.category.trim());
-  if (query.slot?.trim()) params.set("slot", query.slot.trim());
-  if (query.target?.trim()) params.set("target", query.target.trim());
-  if (query.sort?.trim()) params.set("sort", query.sort.trim());
-  if (query.mine) params.set("mine", "true");
-  if (query.page && query.page > 1) params.set("page", String(query.page));
-  if (query.pageSize) params.set("pageSize", String(query.pageSize));
-
+  const params = buildAssetListParams(query);
   const response = await fetch(`${WORKSHOP_CONTENT_API_BASE_URL}/assets${params.size ? `?${params.toString()}` : ""}`, {
     headers: authHeaders(accessToken),
   });
@@ -109,11 +101,15 @@ export async function createAsset(accessToken: string, asset: unknown): Promise<
     const fallbackMessage =
       response.status === 404
         ? "Workshop asset creation endpoint was not found. Check the frontend API URL."
-        : response.status >= 500
-          ? "Workshop server error. Try again after the server recovers."
-          : "Workshop rejected this asset. Check the fields and try again.";
+        : response.status === 429
+          ? "You have created a lot of assets recently. Wait a while and try again."
+          : response.status === 503
+            ? "Publishing is turned off right now. Try again later."
+            : response.status >= 500
+              ? "Workshop server error. Try again after the server recovers."
+              : "Workshop rejected this asset. Check the fields and try again.";
 
-    throw new Error(serverMessage || fallbackMessage);
+    throw apiErrorFromBody({ ...data, error: serverMessage || fallbackMessage }, response.status);
   }
 
   return parseJson<WorkshopAsset>(response);
@@ -121,4 +117,49 @@ export async function createAsset(accessToken: string, asset: unknown): Promise<
 
 export async function updateAsset(accessToken: string, id: string, asset: unknown): Promise<WorkshopAsset> {
   return workshopJson<WorkshopAsset>(`/assets/${encodeURIComponent(id)}`, jsonAuthInit("PATCH", accessToken, asset));
+}
+
+/** R12: metadata only (title, descriptions, media, tags). Payload changes go through `publishAssetVersion`. */
+export async function updateAssetMetadata(accessToken: string, id: string, metadata: AssetMetadataPatch): Promise<WorkshopAsset> {
+  return updateAsset(accessToken, id, metadata);
+}
+
+export interface AssetMetadataPatch {
+  title?: string;
+  descriptionMarkdown?: string | null;
+  shortDescription?: string | null;
+  media?: unknown[];
+  tags?: string[];
+  officialUseContactAllowed?: boolean;
+}
+
+/** R12 */
+export async function listAssetVersions(id: string, accessToken?: string | null): Promise<WorkshopAssetVersion[]> {
+  const data = await workshopJson<{ versions?: WorkshopAssetVersion[] } | WorkshopAssetVersion[]>(`/assets/${encodeURIComponent(id)}/versions`, optionalAuthInit(accessToken));
+  return normalizeVersions(data);
+}
+
+/** R12 */
+export async function publishAssetVersion(accessToken: string, id: string, request: PublishAssetVersionRequest): Promise<WorkshopAsset> {
+  return workshopJson<WorkshopAsset>(`/assets/${encodeURIComponent(id)}/versions`, jsonAuthInit("POST", accessToken, request));
+}
+
+/** R14 */
+export async function setAssetSubscription(accessToken: string, id: string, subscribed: boolean): Promise<{ subscribed: boolean }> {
+  const data = await workshopJson<{ subscribed?: boolean }>(`/assets/${encodeURIComponent(id)}/subscribe`, {
+    method: subscribed ? "PUT" : "DELETE",
+    headers: { authorization: `Bearer ${accessToken}` },
+  });
+  return { subscribed: typeof data.subscribed === "boolean" ? data.subscribed : subscribed };
+}
+
+/** R18: compatible character sets for a skin part, or compatible skin parts for a character set. */
+export async function listCompatibleAssets(id: string, accessToken?: string | null): Promise<AssetListResponse> {
+  const data = await workshopJson<Partial<AssetListResponse>>(`/assets/${encodeURIComponent(id)}/compatible`, optionalAuthInit(accessToken));
+  return normalizeAssetList(data);
+}
+
+/** R19: game-ready HumanCustomSet JSON. Counts as a download. */
+export async function getCharacterInstallJson(id: string, accessToken?: string | null): Promise<HumanCustomSet> {
+  return workshopJson<HumanCustomSet>(`/assets/${encodeURIComponent(id)}/install`, optionalAuthInit(accessToken));
 }

@@ -1,16 +1,17 @@
 import { Button } from "@aottg2/ui";
+import type { ReactNode } from "react";
 import { motion } from "motion/react";
 import { AssetTag, AssetTagLink } from "@/components/AssetTag";
 import { CreatorIdentityLink } from "@/components/CreatorIdentityLink";
 import { SideCard } from "@/components/SideCard";
 import type { WorkshopAsset } from "@/lib/api/workshop";
-import { assetTypeLabel, isExperienceAssetType } from "@/lib/workshop/taxonomy";
+import { assetTypeLabel, sectionHrefForType } from "@/lib/workshop/taxonomy";
 import { formatDate } from "../format";
 import { motionAnimate, motionInitial, motionTransition } from "../motion";
 import { AssetSummary, SummaryRow, UsedBySetsCard } from "./AssetSummary";
 
-export function AssetDetailSidebar({ asset, category, reduceMotion, summary, textureUrls, usedByAssets, onCopyText }: { asset: WorkshopAsset; category: string; reduceMotion: boolean | null; summary: string; textureUrls: string[]; usedByAssets: WorkshopAsset[]; onCopyText: (label: string, value: string) => void | Promise<void> }) {
-  const tagBasePath = isExperienceAssetType(asset.type) ? "/experiences" : "/skins";
+export function AssetDetailSidebar({ asset, category, extraCards, reduceMotion, summary, textureUrls, usedByAssets, onCopyText }: { asset: WorkshopAsset; category: string; extraCards?: ReactNode; reduceMotion: boolean | null; summary: string; textureUrls: string[]; usedByAssets: WorkshopAsset[]; onCopyText: (label: string, value: string) => void | Promise<void> }) {
+  const tagBasePath = sectionHrefForType(asset.type);
 
   return (
     <motion.aside className="grid content-start gap-4" initial={motionInitial(reduceMotion, 10)} animate={motionAnimate} transition={motionTransition(0.08)}>
@@ -56,6 +57,12 @@ export function AssetDetailSidebar({ asset, category, reduceMotion, summary, tex
           </dl>
         </SideCard>
       </motion.div>
+
+      {extraCards ? (
+        <motion.div className="grid gap-4" initial={motionInitial(reduceMotion, 8)} animate={motionAnimate} transition={motionTransition(0.18)}>
+          {extraCards}
+        </motion.div>
+      ) : null}
 
       {usedByAssets.length > 0 ? (
         <motion.div initial={motionInitial(reduceMotion, 8)} animate={motionAnimate} transition={motionTransition(0.19)}>

@@ -10,7 +10,7 @@
     "optimize:viewer-assets": "node scripts/optimize-viewer-assets.mjs",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node tests/pagination.test.mjs && node tests/thumbnailDisplayUrl.test.mjs",
+    "test": "node tests/pagination.test.mjs && node tests/thumbnailDisplayUrl.test.mjs && node tests/sections.test.mjs && node tests/status.test.mjs && node tests/uploads.test.mjs && node tests/experience.test.mjs && node tests/character.test.mjs && node tests/notifications.test.mjs && node tests/versions.test.mjs && node tests/normalize.test.mjs",
     "preview": "next start"
   },
   "dependencies": {

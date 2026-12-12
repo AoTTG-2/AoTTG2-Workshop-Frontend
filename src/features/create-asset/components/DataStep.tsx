@@ -7,6 +7,7 @@ import { AddSetItemSourceDialog } from "./AddSetItemSourceDialog";
 import { AssetPickerDialog } from "./AssetPickerDialog";
 import { AddonDataFields, CustomLogicDataFields, MapDataFields } from "./ExperienceDataFields";
 import { FlatTextureField } from "./FlatTextureField";
+import { RequiresEditor } from "./RequiresEditor";
 import { SkinTargetCard } from "./SkinTargetCard";
 import { SkyboxFaceGrid, SkyboxViewer } from "./SkyboxFields";
 import { SlotPickerDialog } from "./SlotPickerDialog";
@@ -22,6 +23,7 @@ export function DataStep({ addNewSetItem, addNewSetItemAsset, addon, catalog, cu
       <section className="grid gap-4 border-t border-border pt-6">
         <h2 className="text-sm font-semibold uppercase text-muted-foreground">Skin Part Target</h2>
         <div className="w-full justify-self-center lg:w-[calc((100%-1rem)/2)]"><SkinTargetCard value={part} onChange={setPart} catalog={catalog} texturePlaceholder="https://i.imgur.com/hair.png" /></div>
+        <RequiresEditor value={part.requires} slot={part.slot} catalog={catalog} onChange={(requires) => setPart({ ...part, requires })} />
       </section>
     );
   }
